@@ -143,7 +143,7 @@
 | `zanken-plymouth-set` | Set the Plymouth boot theme colors and logo |
 | `zanken-powerprofiles-init` | Set the correct power profile on boot based on current AC/battery state. |
 | `zanken-powerprofiles-list` | Returns a list of all the available power profiles on the system. |
-| `zanken-powerprofiles-set` | Set the power profile to the requested level, falling back to balanced |
+| `zanken-powerprofiles-set` | Set the power profile for AC (performance) or battery (power-saver), falling back to balanced |
 | `zanken-project` | Save, open and close projects: a named workspace with its Zellij session, accent and note |
 | `zanken-refresh-applications` | Ensure all default .desktop, web apps, TUIs, and npm wrappers are installed. |
 | `zanken-refresh-chromium` | Refresh the ~/.config/chromium-flags.conf file from the Zanken defaults. |

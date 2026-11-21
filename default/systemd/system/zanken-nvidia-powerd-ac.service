@@ -1,0 +1,12 @@
+[Unit]
+Description=Stop NVIDIA Dynamic Boost on battery and start it on AC
+After=nvidia-powerd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/zanken/zanken-nvidia-powerd-ac
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

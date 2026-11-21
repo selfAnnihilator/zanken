@@ -3,7 +3,30 @@
 # zanken:summary=Toggle dedicated vs integrated GPU mode via supergfxd (for hybrid gpu laptops, like Asus G14).
 # zanken:requires-sudo=true
 
+NO_EARLY_NVIDIA_CONF=/etc/mkinitcpio.conf.d/99-zanken-no-early-nvidia.conf
+
+# envycontrol and supergfxd both manage the dGPU; running both leaves the
+# NVIDIA driver loading against a disabled GPU and hangs boot.
+if [[ -f /etc/udev/rules.d/50-remove-nvidia.rules || -f /etc/modprobe.d/blacklist-nvidia.conf ]]; then
+  echo "envycontrol GPU settings are active. Run 'sudo envycontrol --reset' and reboot first." >&2
+  exit 1
+fi
+
+rebuild_initramfs() {
+  if zanken-cmd-present limine-mkinitcpio; then
+    sudo limine-mkinitcpio
+  else
+    sudo mkinitcpio -P
+  fi
+}
+
 if zanken-cmd-missing supergfxctl; then
+  # Don't install supergfxctl on machines without a hybrid GPU
+  if ! zanken-hw-hybrid-gpu; then
+    echo "No hybrid GPU found (needs a laptop with integrated + dedicated graphics)."
+    exit 1
+  fi
+
   zanken-pkg-add supergfxctl
 
   # Create config before starting service to prevent hang on first boot
@@ -22,7 +45,13 @@ CONF
   sudo systemctl enable --now supergfxd
 fi
 
-gpu_mode=$(supergfxctl -g)
+# supergfxctl blocks forever if queried before a freshly started supergfxd is
+# ready on D-Bus, so wait for it with a per-attempt timeout
+gpu_mode=""
+for _ in {1..15}; do
+  gpu_mode=$(timeout 2 supergfxctl -g 2>/dev/null) && break
+  sleep 1
+done
 
 case "$gpu_mode" in
 "Integrated")
@@ -35,6 +64,12 @@ case "$gpu_mode" in
 
     # Remove the startup delay override (not needed for Hybrid mode)
     sudo rm -rf /etc/systemd/system/supergfxd.service.d/delay-start.conf
+
+    # Allow distro early-KMS NVIDIA modules (e.g. CachyOS chwd) again
+    if [[ -f $NO_EARLY_NVIDIA_CONF ]]; then
+      sudo rm -f "$NO_EARLY_NVIDIA_CONF"
+      rebuild_initramfs
+    fi
 
     zanken-system-reboot
   fi
@@ -53,6 +88,18 @@ case "$gpu_mode" in
     # that can cause system freeze when booting in Integrated mode
     sudo mkdir -p /etc/systemd/system/supergfxd.service.d
     sudo cp -p "$ZANKEN_PATH/default/systemd/system/supergfxd.service.d/delay-start.conf" /etc/systemd/system/supergfxd.service.d/
+
+    # Early-loaded NVIDIA modules (zanken or distro, e.g. CachyOS chwd) would
+    # bind to the disabled dGPU at boot and hang the display manager
+    sudo tee "$NO_EARLY_NVIDIA_CONF" >/dev/null <<'CONF'
+_zanken_modules=()
+for _zanken_module in "${MODULES[@]}"; do
+  [[ $_zanken_module == nvidia* ]] || _zanken_modules+=("$_zanken_module")
+done
+MODULES=("${_zanken_modules[@]}")
+unset _zanken_modules _zanken_module
+CONF
+    rebuild_initramfs
 
     zanken-system-reboot
   fi

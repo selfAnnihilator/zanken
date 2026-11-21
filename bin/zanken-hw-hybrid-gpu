@@ -5,5 +5,10 @@
 if command -v supergfxctl &>/dev/null; then
   supergfxctl -s 2>/dev/null | grep -qw Hybrid
 else
-  (($(lspci | grep -cE 'VGA|3D|Display') >= 2))
+  # A hybrid laptop has a battery, an Intel/AMD integrated GPU, and a second
+  # GPU. Desktops with the CPU's iGPU enabled or with two cards don't count.
+  gpus=$(lspci | grep -E 'VGA|3D|Display')
+  zanken-battery-present &&
+    grep -qiE 'intel|amd|ati' <<<"$gpus" &&
+    (($(grep -c . <<<"$gpus") >= 2))
 fi

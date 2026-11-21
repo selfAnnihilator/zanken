@@ -272,6 +272,69 @@ if rg -q '\.config/hypr' "$ROOT/install/config/hardware/nvidia.sh"; then
 fi
 pass "NVIDIA installer writes Niri config"
 
+rg -Uq '(?s)if zanken-hw-hybrid-gpu; then.{0,500}nvidia-rtd3\.sh.{0,100}else.{0,300}MODULES\+=.{0,200}configure_niri_environment' "$ROOT/install/config/hardware/nvidia.sh" ||
+  fail "NVIDIA installer skips early loading and app GPU overrides on hybrid laptops"
+pass "NVIDIA installer lets hybrid-laptop dGPUs power off when idle"
+
+if ! command -v supergfxctl &>/dev/null; then
+  hw_stub="$TMPDIR/hw-stub"
+  mkdir -p "$hw_stub"
+  hybrid_case() {
+    local battery="$1" gpus="$2"
+    printf '#!/bin/bash\nprintf "%%b" %q\n' "$gpus" >"$hw_stub/lspci"
+    printf '#!/bin/bash\nexit %s\n' "$battery" >"$hw_stub/zanken-battery-present"
+    chmod +x "$hw_stub/lspci" "$hw_stub/zanken-battery-present"
+    PATH="$hw_stub:$PATH" "$ROOT/bin/zanken-hw-hybrid-gpu"
+  }
+  intel='00:02.0 VGA compatible controller: Intel Corporation UHD Graphics\n'
+  nvidia='01:00.0 VGA compatible controller: NVIDIA Corporation GA107BM\n'
+  hybrid_case 0 "$intel$nvidia" || fail "laptop with iGPU and NVIDIA is hybrid"
+  ! hybrid_case 1 "$intel$nvidia" || fail "desktop with iGPU enabled is not hybrid"
+  ! hybrid_case 1 "$nvidia$nvidia" || fail "desktop with two NVIDIA cards is not hybrid"
+  ! hybrid_case 0 "$intel" || fail "single-GPU laptop is not hybrid"
+  pass "hybrid GPU detection requires a battery and an integrated GPU"
+fi
+
+powerd_stub="$TMPDIR/powerd-stub"
+mkdir -p "$powerd_stub"
+cat >"$powerd_stub/systemctl" <<STUB
+#!/bin/bash
+echo "\$*" >>"$powerd_stub/calls"
+STUB
+cat >"$powerd_stub/udevadm" <<'STUB'
+#!/bin/bash
+echo "UDEV  [1.0] change   /devices/LNXSYSTM:00/ACPI0003:00/power_supply/ACAD (power_supply)"
+STUB
+chmod +x "$powerd_stub/systemctl" "$powerd_stub/udevadm"
+for power in battery ac; do
+  : >"$powerd_stub/calls"
+  printf '#!/bin/bash\nexit %s\n' "$([[ $power == "ac" ]] && echo 0 || echo 1)" >"$powerd_stub/systemd-ac-power"
+  chmod +x "$powerd_stub/systemd-ac-power"
+  PATH="$powerd_stub:$PATH" "$ROOT/bin/zanken-nvidia-powerd-ac"
+  if [[ $power == "battery" ]]; then
+    grep -qx 'stop nvidia-powerd.service' "$powerd_stub/calls" || fail "nvidia-powerd stops on battery"
+    ! grep -q '^start' "$powerd_stub/calls" || fail "nvidia-powerd never starts on battery"
+  else
+    grep -qx 'start nvidia-powerd.service' "$powerd_stub/calls" || fail "nvidia-powerd starts on AC when enabled"
+  fi
+done
+rg -Fxq 'ConditionACPower=true' "$ROOT/default/systemd/system/nvidia-powerd.service.d/zanken-ac-only.conf" || fail "nvidia-powerd is refused on battery"
+if rg -q 'nvidia-powerd' "$ROOT/bin/zanken-powerprofiles-set"; then
+  fail "power profiles leave nvidia-powerd to its own watcher"
+fi
+pass "nvidia-powerd runs only on AC"
+
+rg -Uq '(?s)battery\).{0,200}powerprofilesctl set power-saver' "$ROOT/bin/zanken-powerprofiles-set" || fail "battery power profile prefers power-saver"
+pass "battery power profile prefers power-saver"
+
+rg -Fq '50-remove-nvidia.rules' "$ROOT/bin/zanken-toggle-hybrid-gpu" || fail "GPU toggle refuses to run alongside envycontrol"
+no_early_nvidia="$TMPDIR/no-early-nvidia.conf"
+awk '/NO_EARLY_NVIDIA_CONF" >\/dev\/null <<.CONF.$/ { capture = 1; next } capture && /^CONF$/ { exit } capture' \
+  "$ROOT/bin/zanken-toggle-hybrid-gpu" >"$no_early_nvidia"
+filtered_modules=$(bash -c 'MODULES=(i915 nvidia nvidia_modeset btrfs nvidia_uvm nvidia_drm); source "$1"; echo "${MODULES[*]}"' _ "$no_early_nvidia")
+[[ $filtered_modules == "i915 btrfs" ]] || fail "integrated GPU mode drops early-loaded NVIDIA modules (got: $filtered_modules)"
+pass "integrated GPU mode drops early-loaded NVIDIA modules"
+
 for command in \
   zanken \
   zanken-capture-screenshot \

@@ -70,10 +70,17 @@ if lspci | grep -qi 'nvidia'; then
 options nvidia_drm modeset=1
 EOF
 
-  # Configure mkinitcpio for early loading
-  sudo tee /etc/mkinitcpio.conf.d/nvidia.conf <<EOF >/dev/null
+  if zanken-hw-hybrid-gpu; then
+    # Hybrid laptop: the iGPU drives the desktop. Don't early-load the NVIDIA
+    # driver (it hangs boot if the dGPU is ever switched off) and don't force
+    # apps onto it (that keeps it awake). Let it power off when unused instead.
+    source "$ZANKEN_INSTALL/config/hardware/nvidia-rtd3.sh"
+  else
+    # Configure mkinitcpio for early loading
+    sudo tee /etc/mkinitcpio.conf.d/nvidia.conf <<EOF >/dev/null
 MODULES+=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)
 EOF
 
-  configure_niri_environment
+    configure_niri_environment
+  fi
 fi

@@ -1,0 +1,25 @@
+#!/bin/bash
+
+# zanken:summary=Watch charger events and stop nvidia-powerd on battery, start it on AC
+# zanken:hidden=true
+# zanken:requires-sudo=true
+
+# Runs as a system service. udev RUN commands can't reliably reach systemd
+# here, so this listens to power_supply events itself.
+
+apply() {
+  if systemd-ac-power; then
+    # Respect a masked or disabled unit
+    if systemctl is-enabled --quiet nvidia-powerd.service 2>/dev/null; then
+      systemctl start nvidia-powerd.service 2>/dev/null
+    fi
+  else
+    systemctl stop nvidia-powerd.service 2>/dev/null
+  fi
+}
+
+apply
+
+udevadm monitor --udev --subsystem-match=power_supply | while read -r line; do
+  [[ $line == *" change "* ]] && apply
+done

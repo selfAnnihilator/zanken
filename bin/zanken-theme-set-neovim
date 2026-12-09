@@ -1,0 +1,47 @@
+#!/bin/bash
+
+# zanken:summary=Sync Zanken theme to Neovim (LazyVim) and recolor open Neovim windows
+# zanken:hidden=true
+
+# Every theme ships a LazyVim spec (themes/<name>/neovim.lua) that installs
+# its colorscheme plugin and sets LazyVim's colorscheme. Linking the stable
+# current-theme path into the plugins folder once is enough: the theme swap
+# replaces the file behind the link.
+
+set -uo pipefail
+
+NVIM_PLUGINS="${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lua/plugins"
+THEME_SPEC="$HOME/.config/zanken/current/theme/neovim.lua"
+LINK="$NVIM_PLUGINS/zanken-theme.lua"
+
+zanken-cmd-present nvim || exit 0
+# Only lazy.nvim-style configs import lua/plugins/*.lua.
+[[ -d $NVIM_PLUGINS ]] || exit 0
+
+if [[ ! -f $THEME_SPEC ]]; then
+  # A dangling link would make lazy.nvim fail to import the plugins folder.
+  [[ -L $LINK ]] && rm -f "$LINK"
+  exit 0
+fi
+
+if [[ -e $LINK && ! -L $LINK ]]; then
+  echo "zanken-theme-set-neovim: $LINK exists and is not a link; leaving it alone" >&2
+  exit 0
+fi
+ln -sfn "$THEME_SPEC" "$LINK"
+
+COLORSCHEME=$(sed -nE 's/.*colorscheme[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$THEME_SPEC" | head -n 1)
+[[ -n $COLORSCHEME ]] || exit 0
+
+# Install the theme's plugin in the background so the next start is instant.
+(nvim --headless "+Lazy! install" +qa >/dev/null 2>&1 &)
+
+# Recolor running instances. remote-expr evaluates without touching the
+# user's mode or typeahead; pcall keeps a not-yet-installed scheme harmless.
+runtime="${XDG_RUNTIME_DIR:-/run/user/$UID}"
+while IFS= read -r socket; do
+  timeout 2 nvim --server "$socket" --remote-expr \
+    "luaeval('pcall(vim.cmd.colorscheme, _A)', '$COLORSCHEME')" >/dev/null 2>&1 || true
+done < <(find "$runtime" -maxdepth 3 -type s -name 'nvim.*' 2>/dev/null)
+
+exit 0

@@ -25,16 +25,22 @@ if [[ -f $HOME/.config/quickshell/zanken/shell.qml ]]; then
   QUICKSHELL_CONFIG=zanken
 fi
 
-# Compute contrasting fg for GTK accent_fg_color
-R=$((16#${ACCENT:1:2}))
-G=$((16#${ACCENT:3:2}))
-B=$((16#${ACCENT:5:2}))
-LUM=$(( (R * 299 + G * 587 + B * 114) / 1000 ))
-if (( LUM > 140 )); then
-  ACCENT_FG="#0f0f0f"
-else
-  ACCENT_FG="#f0f0f0"
-fi
+# Text drawn on the accent (GTK accent_fg_color, Qt highlightedText): pick
+# whichever of near-black / near-white has the higher WCAG contrast. The old
+# "perceived brightness > 140" rule put white text on mid-tone accents.
+ACCENT_FG=$(python3 -I - "$ACCENT" <<'PYEOF'
+import sys
+def lum(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    c = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+a = lum(sys.argv[1])
+dark, light = "#0f0f0f", "#f0f0f0"
+on_dark = (a + 0.05) / (lum(dark) + 0.05)
+on_light = (lum(light) + 0.05) / (a + 0.05)
+print(dark if on_dark >= on_light else light)
+PYEOF
+)
 
 # Patch colors.toml: color1 → sealRaw (bar highlight)
 if [[ -f "$COLORS_TOML" ]]; then

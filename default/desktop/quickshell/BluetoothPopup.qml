@@ -459,7 +459,7 @@ CardWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         text: isPairing ? "PAIRING…" : hasFailed ? "FAILED" : "PAIR + CONNECT"
                         color: isPairing ? btPopup.root.ink
-                            : hasFailed ? "#e06c75"
+                            : hasFailed ? btPopup.root.statusErr
                             : nearbyActionArea.containsMouse ? btPopup.root.seal : btPopup.root.inkDeep
                         font.family: btPopup.root.mono
                         font.pixelSize: 9

@@ -149,8 +149,8 @@ CardWindow {
             text: wifiPopup.root.vpnStatus.isProtected ? String.fromCodePoint(0xf023)
               : wifiPopup.root.vpnStatus.state === "paused" ? String.fromCodePoint(0xf04c)
               : wifiPopup.root.vpnStatus.state === "disconnected" ? String.fromCodePoint(0xf09c) : "!"
-            color: wifiPopup.root.vpnStatus.isProtected ? "#7ad19a"
-              : wifiPopup.root.vpnStatus.needsAttention ? "#e8b966" : wifiPopup.root.inkDeep
+            color: wifiPopup.root.vpnStatus.isProtected ? wifiPopup.root.statusOk
+              : wifiPopup.root.vpnStatus.needsAttention ? wifiPopup.root.statusWarn : wifiPopup.root.inkDeep
             font.family: wifiPopup.root.mono
             font.pixelSize: 14
           }
@@ -420,7 +420,7 @@ CardWindow {
                                 : hasFailed ? "FAILED"
                                 : (modelData.signal || 0) + "%"
                             color: isConnecting ? wifiPopup.root.ink
-                                : hasFailed ? "#e06c75"
+                                : hasFailed ? wifiPopup.root.statusErr
                                 : wifiPopup.root.inkDeep
                             font.family: wifiPopup.root.mono
                             font.pixelSize: 9
@@ -567,7 +567,7 @@ CardWindow {
                                 : isActive ? "CONNECTED"
                                 : ((modelData.security && modelData.security !== "" && modelData.security !== "none" ? "󰌆 " : "") + (modelData.signal || 0) + "%")
                             color: isConnecting ? wifiPopup.root.ink
-                                : hasFailed ? "#e06c75"
+                                : hasFailed ? wifiPopup.root.statusErr
                                 : isActive ? wifiPopup.root.seal
                                 : wifiPopup.root.inkDeep
                             font.family: wifiPopup.root.mono
@@ -652,7 +652,7 @@ CardWindow {
                             anchors.rightMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
                             text: "󰅖"
-                            color: aCancelMouse.containsMouse ? "#f87171" : wifiPopup.root.inkDeep
+                            color: aCancelMouse.containsMouse ? wifiPopup.root.statusErr : wifiPopup.root.inkDeep
                             opacity: aCancelMouse.containsMouse ? 1.0 : 0.5
                             font.family: wifiPopup.root.mono
                             font.pixelSize: 14
@@ -734,7 +734,7 @@ CardWindow {
                                 font.pixelSize: 12
                                 verticalAlignment: TextInput.AlignVCenter
                                 selectionColor: wifiPopup.root.seal
-                                selectedTextColor: "#ffffff"
+                                selectedTextColor: wifiPopup.root.paper
                                 Keys.onReturnPressed: {
                                     if (text.length > 0) {
                                         wifiPopup.root.connectWifi(wifiPopup.pendingConnectSsid, text);

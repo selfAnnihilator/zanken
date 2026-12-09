@@ -143,8 +143,8 @@ PanelWindow {
               height: 36
               property string tooltip: trayPopup.root.vpnStatus.description
               property string shownTooltip: ""
-              readonly property color statusColor: trayPopup.root.vpnStatus.isProtected ? "#7ad19a"
-                : trayPopup.root.vpnStatus.needsAttention ? "#e8b966" : trayPopup.root.muted
+              readonly property color statusColor: trayPopup.root.vpnStatus.isProtected ? trayPopup.root.statusOk
+                : trayPopup.root.vpnStatus.needsAttention ? trayPopup.root.statusWarn : trayPopup.root.muted
 
               function showStatus() {
                 const p = vpnTrayEntry.mapToItem(null, width / 2, height / 2);

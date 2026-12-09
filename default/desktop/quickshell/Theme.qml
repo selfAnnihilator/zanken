@@ -78,6 +78,15 @@ Item {
     readonly property color rowHi:  Qt.rgba(ink.r, ink.g, ink.b, 0.06)
     readonly property color rowSel: Qt.rgba(seal.r, seal.g, seal.b, 0.18)
 
+    // Status colours (connected / attention / failed / recording). Fixed
+    // hues rather than ANSI slots: color1 is overwritten by the wallpaper
+    // accent and other slots vary too much between themes. Light themes get
+    // darker variants so the text stays readable on a pale background.
+    readonly property bool light: paper.hslLightness > 0.5
+    readonly property color statusOk:   light ? "#2f7d4a" : "#7ad19a"
+    readonly property color statusWarn: light ? "#9a6210" : "#e8b966"
+    readonly property color statusErr:  light ? "#b8322f" : "#e06c75"
+
     // Name of the last theme applied via IPC. Used to suppress the drift
     // animation when the hook pushes the same theme twice or races the
     // startup FileView read.

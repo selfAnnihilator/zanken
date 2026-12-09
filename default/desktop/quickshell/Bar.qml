@@ -464,7 +464,7 @@ PanelWindow {
                     visible: bar.root.vpnStatus.enabled && bar.root.vpnStatus.state !== "disconnected"
                     text: bar.root.vpnStatus.isProtected ? String.fromCodePoint(0xf023)
                         : bar.root.vpnStatus.state === "paused" ? String.fromCodePoint(0xf04c) : "!"
-                    color: bar.root.vpnStatus.isProtected ? "#7ad19a" : "#e8b966"
+                    color: bar.root.vpnStatus.isProtected ? bar.root.statusOk : bar.root.statusWarn
                     font.family: bar.root.mono
                     font.pixelSize: 9
                     style: Text.Outline

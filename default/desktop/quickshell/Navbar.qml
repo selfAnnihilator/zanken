@@ -29,6 +29,11 @@ Item {
     readonly property color accent:  theme.accent
     readonly property color warn:    theme.warn
     readonly property color sep:     theme.sep
+    readonly property color rowHi:   theme.rowHi
+    readonly property color rowSel:  theme.rowSel
+    readonly property color statusOk:   theme.statusOk
+    readonly property color statusWarn: theme.statusWarn
+    readonly property color statusErr:  theme.statusErr
 
     readonly property string serif: theme.serif
     readonly property string mono:  theme.mono

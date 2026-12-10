@@ -21,7 +21,7 @@ parser.add_argument("--case", default="all")
 args = parser.parse_args()
 navbar = (args.source / "Navbar.qml").read_text()
 state = navbar[navbar.index('    property string wifiSsid:'):navbar.index('    property string btIcon:')]
-probes = navbar[navbar.index('    // ---------- Wi-Fi live-refresh timer'):navbar.index('    // ---------- Audio sinks probe')]
+probes = navbar[navbar.index('    // ---------- Wi-Fi live-refresh timer'):navbar.index('    // ---------- Idle inhibitor')]
 open_wifi = navbar[navbar.index('    function openWifi()'):navbar.index('    function openBluetooth()')]
 
 with tempfile.TemporaryDirectory(prefix="zanken-wifi-check-") as directory:

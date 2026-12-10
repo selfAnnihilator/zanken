@@ -15,21 +15,21 @@ CardWindow {
   anchorBarY: root.popupAnchorY
 
   onDismiss: root.audioInputVisible = false
-  onRevealedChanged: if (revealed) root.refreshAudioInputs()
+  onRevealedChanged: if (revealed) root.audio.refreshInputs()
 
   onKeyPressed: function(event) {
     if (event.key === Qt.Key_Escape) {
       root.audioInputVisible = false;
       event.accepted = true;
     } else if (event.key === Qt.Key_M) {
-      if (audioInputPopup.defaultSrcName) root.toggleSourceMute(audioInputPopup.defaultSrcName);
+      if (audioInputPopup.defaultSrcName) root.audio.toggleSourceMute(audioInputPopup.defaultSrcName);
       event.accepted = true;
     }
   }
 
-  readonly property bool inputMuted: root.audioDefaultSource ? root.audioDefaultSource.muted : false
-  readonly property int inputVol: root.audioDefaultSource ? root.audioDefaultSource.vol : 0
-  readonly property string defaultSrcName: root.audioDefaultSource ? root.audioDefaultSource.srcName : ""
+  readonly property bool inputMuted: root.audio.defaultSource ? root.audio.defaultSource.muted : false
+  readonly property int inputVol: root.audio.defaultSource ? root.audio.defaultSource.vol : 0
+  readonly property string defaultSrcName: root.audio.defaultSource ? root.audio.defaultSource.srcName : ""
 
   Column {
     anchors.left: parent.left
@@ -78,7 +78,7 @@ CardWindow {
       Item {
         width: parent.width
         height: 26
-        visible: (audioInputPopup.root.audioInputSources || []).length > 0
+        visible: (audioInputPopup.root.audio.inputSources || []).length > 0
 
         Text {
           id: micIcon
@@ -96,7 +96,7 @@ CardWindow {
           onColor: audioInputPopup.root.seal
           offColor: Qt.rgba(audioInputPopup.root.ink.r, audioInputPopup.root.ink.g, audioInputPopup.root.ink.b, 0.22)
           knobColor: audioInputPopup.root.ink
-          onToggled: if (audioInputPopup.defaultSrcName) audioInputPopup.root.toggleSourceMute(audioInputPopup.defaultSrcName)
+          onToggled: if (audioInputPopup.defaultSrcName) audioInputPopup.root.audio.toggleSourceMute(audioInputPopup.defaultSrcName)
         }
 
         QuickSlider {
@@ -106,7 +106,7 @@ CardWindow {
           value: audioInputPopup.inputVol
           min: 0; max: 100
           label: audioInputPopup.inputMuted ? "MUTED" : audioInputPopup.inputVol + "%"
-          onCommitted: (v) => { if (audioInputPopup.defaultSrcName) audioInputPopup.root.setSourceVolume(audioInputPopup.defaultSrcName, Math.round(v)); }
+          onCommitted: (v) => { if (audioInputPopup.defaultSrcName) audioInputPopup.root.audio.setSourceVolume(audioInputPopup.defaultSrcName, Math.round(v)); }
         }
       }
 
@@ -129,7 +129,7 @@ CardWindow {
 
         Text {
           width: parent.width; height: 40
-          visible: (audioInputPopup.root.audioInputSources || []).length === 0
+          visible: (audioInputPopup.root.audio.inputSources || []).length === 0
           horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
           text: "NO INPUT DEVICES"
           color: audioInputPopup.root.inkDeep
@@ -138,7 +138,7 @@ CardWindow {
         }
 
         Repeater {
-          model: audioInputPopup.root.audioInputSources || []
+          model: audioInputPopup.root.audio.inputSources || []
           delegate: Rectangle {
             required property var modelData
             width: parent.width; height: 30
@@ -164,7 +164,7 @@ CardWindow {
             MouseArea {
               id: srcMouse; anchors.fill: parent; hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onClicked: audioInputPopup.root.setDefaultSource(modelData.srcName)
+              onClicked: audioInputPopup.root.audio.setDefaultSource(modelData.srcName)
             }
           }
         }
@@ -174,7 +174,7 @@ CardWindow {
       Column {
         width: parent.width
         spacing: 0
-        visible: (audioInputPopup.root.audioInputStreams || []).length > 0
+        visible: (audioInputPopup.root.audio.inputStreams || []).length > 0
 
         Rectangle { width: parent.width; height: 1; color: audioInputPopup.root.sep; opacity: 0.5 }
 
@@ -189,7 +189,7 @@ CardWindow {
         }
 
         Repeater {
-          model: audioInputPopup.root.audioInputStreams || []
+          model: audioInputPopup.root.audio.inputStreams || []
           delegate: Item {
             required property var modelData
             width: parent.width; height: 34
@@ -204,7 +204,7 @@ CardWindow {
               MouseArea {
                 anchors.fill: parent; anchors.margins: -4
                 cursorShape: Qt.PointingHandCursor
-                onClicked: audioInputPopup.root.toggleInputStreamMute(modelData.index)
+                onClicked: audioInputPopup.root.audio.toggleInputStreamMute(modelData.index)
               }
             }
 
@@ -222,7 +222,7 @@ CardWindow {
               anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter
               root: audioInputPopup.root; value: modelData.vol; min: 0; max: 100
               label: modelData.muted ? "MUTED" : modelData.vol + "%"
-              onCommitted: (v) => audioInputPopup.root.setInputStreamVolume(modelData.index, Math.round(v))
+              onCommitted: (v) => audioInputPopup.root.audio.setInputStreamVolume(modelData.index, Math.round(v))
             }
 
             Rectangle {

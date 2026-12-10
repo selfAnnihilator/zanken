@@ -20,15 +20,15 @@ Item {
 
     function refresh() {
         if (!body.nav) return;
-        body.nav.refreshAudioSinks();
-        body.nav.refreshAudioStreams();
+        body.nav.audio.refreshSinks();
+        body.nav.audio.refreshStreams();
     }
     Component.onCompleted: body.refresh()
 
     property int kbdIndex: 1   // start on the volume slider — most common adjust
     readonly property int _headerCount: 2
-    readonly property var _sinks: body.nav ? (body.nav.audioSinks || []) : []
-    readonly property var _streams: body.nav ? (body.nav.audioStreams || []) : []
+    readonly property var _sinks: body.nav ? (body.nav.audio.sinks || []) : []
+    readonly property var _streams: body.nav ? (body.nav.audio.streams || []) : []
     readonly property int _streamBase: _headerCount + _sinks.length
     readonly property int _kbdMax: _streamBase + _streams.length
 
@@ -37,31 +37,31 @@ Item {
     function kbdHandle(event) {
         const k = event.key;
         if (!body.nav) return false;
-        if (k === Qt.Key_M) { body.nav.toggleMute(); return true; }
+        if (k === Qt.Key_M) { body.nav.audio.toggleMute(); return true; }
         const n = body._kbdMax;
         if (k === Qt.Key_Left || k === Qt.Key_Right) {
             const delta = (k === Qt.Key_Left) ? -5 : 5;
             if (body.kbdIndex === 1) {
-                body.nav.setVolume(Math.max(0, Math.min(150, body.nav.audioVol + delta)));
+                body.nav.audio.setVolume(Math.max(0, Math.min(150, body.nav.audio.vol + delta)));
                 return true;
             }
             const s = body._stream(body.kbdIndex);
             if (s) {
-                body.nav.setStreamVolume(s.index, Math.max(0, Math.min(100, s.vol + delta)));
+                body.nav.audio.setStreamVolume(s.index, Math.max(0, Math.min(100, s.vol + delta)));
                 return true;
             }
         }
         if (k === Qt.Key_Up) { body.kbdIndex = Math.max(0, body.kbdIndex - 1); return true; }
         if (k === Qt.Key_Down || k === Qt.Key_Tab) { body.kbdIndex = Math.min(n - 1, body.kbdIndex + 1); return true; }
         if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
-            if (body.kbdIndex < body._headerCount) { body.nav.toggleMute(); return true; }
+            if (body.kbdIndex < body._headerCount) { body.nav.audio.toggleMute(); return true; }
             if (body.kbdIndex < body._streamBase) {
                 const sink = body._sinks[body.kbdIndex - body._headerCount];
-                if (sink) body.nav.setDefaultSink(sink.id);
+                if (sink) body.nav.audio.setDefaultSink(sink.id);
                 return true;
             }
             const s = body._stream(body.kbdIndex);
-            if (s) body.nav.toggleStreamMute(s.index);
+            if (s) body.nav.audio.toggleStreamMute(s.index);
             return true;
         }
         return false;
@@ -85,12 +85,12 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 root: body.root
-                glyph: body.nav && body.nav.audioMuted
+                glyph: body.nav && body.nav.audio.muted
                        ? body.nav.icoMute
-                       : (body.nav ? body.nav.audioIcon : "󰕾")
-                label: body.nav && body.nav.audioMuted ? "UNMUTE" : "MUTE"
+                       : (body.nav ? body.nav.audio.icon : "󰕾")
+                label: body.nav && body.nav.audio.muted ? "UNMUTE" : "MUTE"
                 selected: body.kbdIndex === 0
-                onClicked: if (body.nav) body.nav.toggleMute()
+                onClicked: if (body.nav) body.nav.audio.toggleMute()
             }
             QuickSlider {
                 anchors.left: muteBtn.right
@@ -98,11 +98,11 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: 12
                 root: body.root
-                value: body.nav ? body.nav.audioVol : 0
+                value: body.nav ? body.nav.audio.vol : 0
                 min: 0; max: 150
-                onCommitted: (v) => { if (body.nav) body.nav.setVolume(Math.round(v)); }
-                label: body.nav && body.nav.audioMuted ? "MUTED"
-                       : (body.nav ? body.nav.audioVol + "%" : "—")
+                onCommitted: (v) => { if (body.nav) body.nav.audio.setVolume(Math.round(v)); }
+                label: body.nav && body.nav.audio.muted ? "MUTED"
+                       : (body.nav ? body.nav.audio.vol + "%" : "—")
             }
         }
 
@@ -181,7 +181,7 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 body.kbdIndex = index + body._headerCount;
-                                if (body.nav) body.nav.setDefaultSink(modelData.id);
+                                if (body.nav) body.nav.audio.setDefaultSink(modelData.id);
                             }
                         }
                     }
@@ -221,7 +221,7 @@ Item {
                         anchors.left: parent.left; anchors.leftMargin: 6
                         anchors.verticalCenter: parent.verticalCenter
                         width: 18
-                        text: modelData.muted ? body.nav.icoMute : body.nav.audioIcon
+                        text: modelData.muted ? body.nav.icoMute : body.nav.audio.icon
                         color: modelData.muted ? body.root.inkDeep : body.root.seal
                         font.family: body.root.mono; font.pixelSize: 12
                         Behavior on color { ColorAnimation { duration: 150 } }
@@ -230,7 +230,7 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 body.kbdIndex = index + body._streamBase;
-                                body.nav.toggleStreamMute(modelData.index);
+                                body.nav.audio.toggleStreamMute(modelData.index);
                             }
                         }
                     }
@@ -251,7 +251,7 @@ Item {
                         value: modelData.vol
                         min: 0; max: 100
                         label: modelData.muted ? "MUTED" : modelData.vol + "%"
-                        onCommitted: (v) => body.nav.setStreamVolume(modelData.index, Math.round(v))
+                        onCommitted: (v) => body.nav.audio.setStreamVolume(modelData.index, Math.round(v))
                     }
                 }
             }

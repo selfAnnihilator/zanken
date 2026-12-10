@@ -180,10 +180,10 @@ Item {
                                                       : n.ink
             },
             audio: {
-                glyph: n.audioIcon,
+                glyph: n.audio.icon,
                 label: "AUDIO",
-                sub: n.audioMuted ? "MUTED" : (n.audioVol + "%"),
-                tone: n.audioMuted ? n.seal : n.ink
+                sub: n.audio.muted ? "MUTED" : (n.audio.vol + "%"),
+                tone: n.audio.muted ? n.seal : n.ink
             },
             network: {
                 glyph: n.netIcon,

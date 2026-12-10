@@ -17,7 +17,7 @@ CardWindow {
   anchorBarY: root.popupAnchorY
 
   title: "AUDIO OUTPUT"
-  subtitle: root.audioMuted ? "MUTED" : "VOLUME · " + root.audioVol + "%"
+  subtitle: root.audio.muted ? "MUTED" : "VOLUME · " + root.audio.vol + "%"
 
   onDismiss: root.audioVisible = false
   onRevealedChanged: if (revealed) audioBody.refresh()

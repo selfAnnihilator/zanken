@@ -525,10 +525,10 @@ PanelWindow {
                 id: audioMod
                 visible: bar.root.modules.audio
                 root: bar.root
-                glyph: bar.root.audioIcon
-                tooltip: bar.root.audioMuted
-                         ? "Audio muted · " + bar.root.audioVol + "%"
-                         : "Audio " + bar.root.audioVol + "%"
+                glyph: bar.root.audio.icon
+                tooltip: bar.root.audio.muted
+                         ? "Audio muted · " + bar.root.audio.vol + "%"
+                         : "Audio " + bar.root.audio.vol + "%"
                 Component.onCompleted: bar.root.audioAnchorItem = audioMod
                 onActivated: {
                     if (bar.root.audioVisible) bar.root.audioVisible = false;
@@ -541,10 +541,10 @@ PanelWindow {
                 id: microphoneMod
                 visible: bar.root.modules.microphone
                 root: bar.root
-                glyph: bar.root.audioDefaultSource && bar.root.audioDefaultSource.muted
+                glyph: bar.root.audio.defaultSource && bar.root.audio.defaultSource.muted
                        ? bar.root.icoMicOff : bar.root.icoMicOn
                 tooltip: {
-                    const source = bar.root.audioDefaultSource;
+                    const source = bar.root.audio.defaultSource;
                     if (!source) return "Microphone · No input device";
                     return (source.muted ? "Microphone muted · " : "Microphone · ") + source.vol + "%";
                 }

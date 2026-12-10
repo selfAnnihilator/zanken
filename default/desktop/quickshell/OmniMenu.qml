@@ -213,9 +213,9 @@ Item {
             display: {
                 glyph: n.icoDisplay,
                 label: "DISPLAY",
-                sub: n.brightnessPct + "%"
-                     + (n.warmthK < 6500 ? "  " + n.warmthK + "K" : ""),
-                tone: (n.warmthK < 6500 || n.gammaPct !== 100 || n.brightnessPct < 100)
+                sub: n.display.brightnessPct + "%"
+                     + (n.display.warmthK < 6500 ? "  " + n.display.warmthK + "K" : ""),
+                tone: (n.display.warmthK < 6500 || n.display.gammaPct !== 100 || n.display.brightnessPct < 100)
                       ? n.seal : n.ink
             },
             aether:      { glyph: n.icoAether, label: "AETHER", sub: "THEMES", tone: n.ink },

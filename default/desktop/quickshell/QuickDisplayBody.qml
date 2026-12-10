@@ -34,52 +34,52 @@ Item {
         else if (k === Qt.Key_L) k = Qt.Key_Right;
         if (k >= Qt.Key_1 && k <= Qt.Key_4) {
             const idx = k - Qt.Key_1;
-            if (idx < r.displayPresets.length) {
-                r.selectedPreset = idx;
-                r.applyPreset(r.displayPresets[idx]);
+            if (idx < r.display.displayPresets.length) {
+                r.display.selectedPreset = idx;
+                r.display.applyPreset(r.display.displayPresets[idx]);
             }
             return true;
         }
-        if (k === Qt.Key_R) { r.resetDisplay(); return true; }
-        if (k === Qt.Key_B) { r.blankScreen(); body.close(); return true; }
+        if (k === Qt.Key_R) { r.display.resetDisplay(); return true; }
+        if (k === Qt.Key_B) { r.display.blankScreen(); body.close(); return true; }
         if (k === Qt.Key_E) { body._editMonitors(); return true; }
         if (k === Qt.Key_Up) {
-            r.displayRow = Math.max(0, r.displayRow - 1);
+            r.display.displayRow = Math.max(0, r.display.displayRow - 1);
             return true;
         }
         if (k === Qt.Key_Down || k === Qt.Key_Tab) {
-            r.displayRow = Math.min(6, r.displayRow + 1);
+            r.display.displayRow = Math.min(6, r.display.displayRow + 1);
             return true;
         }
         if (k === Qt.Key_Left) {
-            if      (r.displayRow === 0) r.setWarmth(r.warmthK - 250);
-            else if (r.displayRow === 1) r.setBrightness(r.brightnessPct - 5);
-            else if (r.displayRow === 2) r.setGamma(r.gammaPct - 5);
-            else if (r.displayRow === 3) {
-                const n = r.displayPresets.length;
-                r.selectedPreset = (r.selectedPreset - 1 + n) % n;
+            if      (r.display.displayRow === 0) r.display.setWarmth(r.display.warmthK - 250);
+            else if (r.display.displayRow === 1) r.display.setBrightness(r.display.brightnessPct - 5);
+            else if (r.display.displayRow === 2) r.display.setGamma(r.display.gammaPct - 5);
+            else if (r.display.displayRow === 3) {
+                const n = r.display.displayPresets.length;
+                r.display.selectedPreset = (r.display.selectedPreset - 1 + n) % n;
             }
             return true;
         }
         if (k === Qt.Key_Right) {
-            if      (r.displayRow === 0) r.setWarmth(r.warmthK + 250);
-            else if (r.displayRow === 1) r.setBrightness(r.brightnessPct + 5);
-            else if (r.displayRow === 2) r.setGamma(r.gammaPct + 5);
-            else if (r.displayRow === 3) {
-                r.selectedPreset = (r.selectedPreset + 1) % r.displayPresets.length;
+            if      (r.display.displayRow === 0) r.display.setWarmth(r.display.warmthK + 250);
+            else if (r.display.displayRow === 1) r.display.setBrightness(r.display.brightnessPct + 5);
+            else if (r.display.displayRow === 2) r.display.setGamma(r.display.gammaPct + 5);
+            else if (r.display.displayRow === 3) {
+                r.display.selectedPreset = (r.display.selectedPreset + 1) % r.display.displayPresets.length;
             }
             return true;
         }
         if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
-            if (r.displayRow === 3) {
-                r.applyPreset(r.displayPresets[r.selectedPreset]);
-            } else if (r.displayRow === 4) {
+            if (r.display.displayRow === 3) {
+                r.display.applyPreset(r.display.displayPresets[r.display.selectedPreset]);
+            } else if (r.display.displayRow === 4) {
                 body._editMonitors();
-            } else if (r.displayRow === 5) {
-                r.blankScreen();
+            } else if (r.display.displayRow === 5) {
+                r.display.blankScreen();
                 body.close();
-            } else if (r.displayRow === 6) {
-                r.resetDisplay();
+            } else if (r.display.displayRow === 6) {
+                r.display.resetDisplay();
             }
             return true;
         }
@@ -97,9 +97,9 @@ Item {
         Text {
             visible: body.showSummary
             text: body.nav
-                  ? Math.round(body.nav.warmthK) + "K  ·  BR " + body.nav.brightnessPct
-                    + "  ·  γ " + Math.round(body.nav.gammaPct)
-                    + "  ·  " + body.nav.monitorRate.toFixed(0) + "HZ"
+                  ? Math.round(body.nav.display.warmthK) + "K  ·  BR " + body.nav.display.brightnessPct
+                    + "  ·  γ " + Math.round(body.nav.display.gammaPct)
+                    + "  ·  " + body.nav.display.monitorRate.toFixed(0) + "HZ"
                   : ""
             color: body.root.inkDeep
             font.family: body.root.mono
@@ -118,18 +118,18 @@ Item {
                 root: body.root
                 width: col.width
                 label: modelData.label
-                value: body.nav ? body.nav[modelData.valKey] : 0
+                value: body.nav ? body.nav.display[modelData.valKey] : 0
                 minV: modelData.lo
                 maxV: modelData.hi
                 unit: modelData.unit
-                selected: body.nav && body.nav.displayRow === modelData.row
+                selected: body.nav && body.nav.display.displayRow === modelData.row
                 onCommit: function(v) {
                     if (!body.nav) return;
-                    if      (modelData.row === 0) body.nav.setWarmth(v);
-                    else if (modelData.row === 1) body.nav.setBrightness(v);
-                    else                          body.nav.setGamma(v);
+                    if      (modelData.row === 0) body.nav.display.setWarmth(v);
+                    else if (modelData.row === 1) body.nav.display.setBrightness(v);
+                    else                          body.nav.display.setGamma(v);
                 }
-                onFocusRequested: if (body.nav) body.nav.displayRow = modelData.row
+                onFocusRequested: if (body.nav) body.nav.display.displayRow = modelData.row
             }
         }
 
@@ -142,7 +142,7 @@ Item {
                 anchors.left: parent.left
                 anchors.top: parent.top
                 text: "PRESETS"
-                color: body.nav && body.nav.displayRow === 3 ? body.root.seal : body.root.inkDeep
+                color: body.nav && body.nav.display.displayRow === 3 ? body.root.seal : body.root.inkDeep
                 font.family: body.root.mono
                 font.pixelSize: 10
                 font.letterSpacing: 2
@@ -153,18 +153,18 @@ Item {
                 anchors.bottom: parent.bottom
                 spacing: 6
                 Repeater {
-                    model: body.nav ? body.nav.displayPresets : []
+                    model: body.nav ? body.nav.display.displayPresets : []
                     delegate: DisplayChip {
                         required property var modelData
                         required property int index
                         root: body.root
                         label: modelData.label
-                        selected: body.nav && body.nav.selectedPreset === index
+                        selected: body.nav && body.nav.display.selectedPreset === index
                         onActivated: {
                             if (!body.nav) return;
-                            body.nav.selectedPreset = index;
-                            body.nav.displayRow = 3;
-                            body.nav.applyPreset(modelData);
+                            body.nav.display.selectedPreset = index;
+                            body.nav.display.displayRow = 3;
+                            body.nav.display.applyPreset(modelData);
                         }
                     }
                 }
@@ -177,8 +177,8 @@ Item {
             width: parent.width
             elide: Text.ElideRight
             text: body.nav
-                  ? "MONITOR · " + body.nav.monitorName + " · " + body.nav.monitorRes
-                    + " · ×" + body.nav.monitorScale.toFixed(2)
+                  ? "MONITOR · " + body.nav.display.monitorName + " · " + body.nav.display.monitorRes
+                    + " · ×" + body.nav.display.monitorScale.toFixed(2)
                   : ""
             color: body.root.inkDeep
             font.family: body.root.mono
@@ -194,10 +194,10 @@ Item {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 label: "EDIT MONITORS"
-                selected: body.nav && body.nav.displayRow === 4
+                selected: body.nav && body.nav.display.displayRow === 4
                 onActivated: {
                     if (!body.nav) return;
-                    body.nav.displayRow = 4;
+                    body.nav.display.displayRow = 4;
                     body._editMonitors();
                 }
             }
@@ -206,11 +206,11 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
                 label: (body.nav ? body.nav.icoPower : "") + " BLANK"
-                selected: body.nav && body.nav.displayRow === 5
+                selected: body.nav && body.nav.display.displayRow === 5
                 onActivated: {
                     if (!body.nav) return;
-                    body.nav.displayRow = 5;
-                    body.nav.blankScreen();
+                    body.nav.display.displayRow = 5;
+                    body.nav.display.blankScreen();
                     body.close();
                 }
             }
@@ -219,11 +219,11 @@ Item {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 label: "RESET"
-                selected: body.nav && body.nav.displayRow === 6
+                selected: body.nav && body.nav.display.displayRow === 6
                 onActivated: {
                     if (!body.nav) return;
-                    body.nav.displayRow = 6;
-                    body.nav.resetDisplay();
+                    body.nav.display.displayRow = 6;
+                    body.nav.display.resetDisplay();
                 }
             }
         }

@@ -913,121 +913,16 @@ Item {
     // niri supports), the same tool zanken-toggle-nightlight uses. The
     // display probe reads them back from wlsunset's command line.
     property bool  displayVisible: false
-    property real  warmthK: 6500
-    property int   brightnessPct: 100
-    property real  gammaPct: 100
-    property string monitorName: ""
-    property string monitorRes:  ""
-    property real  monitorRate:  0
-    property real  monitorScale: 1.0
-    readonly property var displayPresets: [
-        { label: "DAY",     warmth: 6500, gamma: 100, bright: 100 },
-        { label: "READING", warmth: 4500, gamma: 95,  bright: 60  },
-        { label: "NIGHT",   warmth: 3000, gamma: 85,  bright: 30  },
-        { label: "CANDLE",  warmth: 2000, gamma: 80,  bright: 15  }
-    ]
-    property int  selectedPreset: 0
-    // ↑/↓ moves; ←/→ nudges sliders (0..2) or cycles the preset row (3).
-    // Rows 4..6 are EDIT / BLANK / RESET — Enter activates.
-    property int  displayRow: 0
-
-    // Brightness goes through brightnessctl; warmth and gamma through
-    // wlsunset, restarted (debounced) with a fixed tint whenever they change.
-    Timer {
-        id: sunsetApply
-        interval: 250
-        repeat: false
-        onTriggered: {
-            const k = Math.round(root.warmthK);
-            const g = (root.gammaPct / 100).toFixed(2);
-            if (k >= 6500 && Math.round(root.gammaPct) === 100) {
-                root.run("pkill -x wlsunset");
-                return;
-            }
-            // A 1 K spread (wlsunset rejects equal temperatures) and a
-            // one-minute "day" give a constant tint at -t without needing a
-            // location.
-            root.run("pkill -x wlsunset; sleep 0.1; setsid -f wlsunset -t " + k + " -T " + (k + 1)
-                     + " -g " + g + " -S 00:00 -s 00:01 >/dev/null 2>&1");
-        }
-    }
-
     function openDisplay() {
         root.closeAllCards();
         if (root.displayAnchorItem) root.anchorPopupTo(root.displayAnchorItem);
-        displayProbe.running = true;
-        root.displayRow = 0;
+        root.display.probe();
+        root.display.displayRow = 0;
         root.displayVisible = true;
     }
 
-    function setWarmth(k) {
-        k = Math.max(1000, Math.min(6500, Math.round(k / 50) * 50));
-        root.warmthK = k;
-        sunsetApply.restart();
-    }
-    function setBrightness(pct) {
-        pct = Math.max(1, Math.min(100, Math.round(pct)));
-        root.brightnessPct = pct;
-        root.run("brightnessctl set " + pct + "%");
-    }
-    function setGamma(pct) {
-        pct = Math.max(50, Math.min(150, Math.round(pct)));
-        root.gammaPct = pct;
-        sunsetApply.restart();
-    }
-    function applyPreset(p) {
-        root.warmthK = p.warmth;
-        root.gammaPct = p.gamma;
-        root.brightnessPct = p.bright;
-        root.run("brightnessctl set " + p.bright + "%");
-        sunsetApply.restart();
-    }
-    function blankScreen() {
-        root.run("sleep 0.25 && niri msg action power-off-monitors");
-        root.displayVisible = false;
-    }
-    function resetDisplay() {
-        root.warmthK = 6500;
-        root.gammaPct = 100;
-        root.brightnessPct = 100;
-        root.run("brightnessctl set 100%");
-        sunsetApply.restart();
-    }
-
-    // ---------- Display probe ----------
-    // `niri msg --json outputs` is an object keyed by output name, and
-    // current_mode is an index into modes (refresh_rate in mHz).
-    Process {
-        id: displayProbe
-        running: false
-        command: ["bash", "-c",
-            "m=$(niri msg --json outputs 2>/dev/null"
-            + " | jq -r '[.[]][0] | [.name,(\"\\(.logical.width)x\\(.logical.height)\"),(.modes[.current_mode].refresh_rate / 1000 | round | tostring),(.logical.scale | tostring)] | join(\"|\")' 2>/dev/null);"
-            + " b=$(brightnessctl get 2>/dev/null);"
-            + " mb=$(brightnessctl max 2>/dev/null);"
-            + " pct=100;"
-            + " if [ -n \"$b\" ] && [ -n \"$mb\" ] && [ \"$mb\" -gt 0 ]; then pct=$(( b * 100 / mb )); fi;"
-            + " w=$(pgrep -ax wlsunset | head -1);"
-            + " printf '%s|%d|%s' \"$m\" \"$pct\" \"$w\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = this.text.trim().split("|");
-                if (p.length < 5) return;
-                root.monitorName   = p[0] || "";
-                root.monitorRes    = p[1] || "";
-                root.monitorRate   = parseFloat(p[2]) || 60.0;
-                root.monitorScale  = parseFloat(p[3]) || 1.0;
-                root.brightnessPct = parseInt(p[4]) || 100;
-                // wlsunset running → its -t / -g are the live warmth/gamma;
-                // not running → the screen is untinted.
-                const w = p[5] || "";
-                const t = w.match(/ -t (\d+)/);
-                const gm = w.match(/ -g ([0-9.]+)/);
-                root.warmthK  = t ? parseInt(t[1]) : 6500;
-                root.gammaPct = gm ? Math.round(parseFloat(gm[1]) * 100) : 100;
-            }
-        }
-    }
+    readonly property alias display: displayService
+    DisplayService { id: displayService; nav: root }
 
     readonly property alias bluetooth: bluetoothService
     BluetoothService { id: bluetoothService; nav: root }
@@ -1803,8 +1698,8 @@ Item {
         }
         function open(): void  { root.openDisplay(); }
         function close(): void { root.displayVisible = false; }
-        function reset(): void { root.resetDisplay(); }
-        function blank(): void { root.blankScreen(); }
+        function reset(): void { root.display.resetDisplay(); }
+        function blank(): void { root.display.blankScreen(); }
     }
 
     // bind = SUPER, C, exec, qs ipc call calendar toggle

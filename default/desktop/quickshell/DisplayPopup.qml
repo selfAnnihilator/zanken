@@ -17,16 +17,16 @@ CardWindow {
     anchorBarY: root.popupAnchorY
 
     title: "DISPLAY"
-    subtitle: Math.round(root.warmthK) + "K  ·  BR " + root.brightnessPct
-              + "  ·  γ " + Math.round(root.gammaPct)
-              + "  ·  " + root.monitorRate.toFixed(0) + "HZ"
+    subtitle: Math.round(root.display.warmthK) + "K  ·  BR " + root.display.brightnessPct
+              + "  ·  γ " + Math.round(root.display.gammaPct)
+              + "  ·  " + root.display.monitorRate.toFixed(0) + "HZ"
 
     headerRight: CalendarChevron {
         root: displayPopup.root
         text: displayPopup.root.icoRefresh
         restColor: displayPopup.root.inkDeep
         font.pixelSize: 22
-        onTriggered: displayPopup.root.resetDisplay()
+        onTriggered: displayPopup.root.display.resetDisplay()
     }
 
     onDismiss: root.displayVisible = false

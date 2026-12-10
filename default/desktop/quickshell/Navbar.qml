@@ -480,6 +480,14 @@ Item {
     // ---------- State ----------
     property int activeWs: 1
     property var existingWs: [1]
+    // Workspace names (idx -> name) on the focused output, and the accents
+    // of saved projects (name -> colour) from ~/.config/zanken/projects.
+    property var wsNames: ({})
+    property var projectAccents: ({})
+    readonly property string currentProject: {
+        const n = root.wsNames[root.activeWs] || "";
+        return root.projectAccents[n] !== undefined ? n : "";
+    }
     // +1 = user navigated to a higher-numbered workspace (rightward along
     // the bar), -1 = lower-numbered (leftward), 0 = no recent travel. The
     // active Workspace cell reads this to bias its kanji's entry offset.
@@ -1799,6 +1807,40 @@ Item {
         root.activeWs = next;
         const have = [...new Set([...list.map(w => w.idx), 1])].sort((a, b) => a - b).slice(0, 9);
         if (JSON.stringify(have) !== JSON.stringify(root.existingWs)) root.existingWs = have;
+        const out = focused ? focused.output : null;
+        const names = {};
+        for (const w of list) if (w.name && (!out || w.output === out)) names[w.idx] = w.name;
+        if (JSON.stringify(names) !== JSON.stringify(root.wsNames)) {
+            root.wsNames = names;
+            // A name appears when a project is saved or opened: re-read them.
+            root.loadProjects();
+        }
+    }
+
+    // ---------- Projects (zanken project) ----------
+    Binding {
+        target: root.theme
+        property: "projectAccent"
+        value: root.currentProject !== "" ? root.projectAccents[root.currentProject] : ""
+    }
+    function loadProjects() { projectsReader.running = false; projectsReader.running = true; }
+    Process {
+        id: projectsReader
+        running: true
+        command: ["sh", "-c", "cat \"$HOME\"/.config/zanken/projects/*.toml 2>/dev/null; true"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const acc = {};
+                let name = "";
+                for (const line of this.text.split("\n")) {
+                    const m = line.match(/^\s*(name|accent)\s*=\s*"(.*)"\s*$/);
+                    if (!m) continue;
+                    if (m[1] === "name") { name = m[2]; acc[name] = ""; }
+                    else if (name && /^#[0-9a-fA-F]{6}$/.test(m[2])) acc[name] = m[2];
+                }
+                if (JSON.stringify(acc) !== JSON.stringify(root.projectAccents)) root.projectAccents = acc;
+            }
+        }
     }
     Process {
         id: wsEvents

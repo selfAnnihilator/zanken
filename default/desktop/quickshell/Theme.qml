@@ -39,11 +39,17 @@ Item {
     property color sealRaw: "#c4746e"
     property real  driftAmount: 0
 
+    // A project's own accent ("zanken project"), set by Navbar while one of
+    // its workspaces is focused; "" means the theme's. Fades either way.
+    property string projectAccent: ""
+    property color sealBase: projectAccent !== "" ? projectAccent : sealRaw
+    Behavior on sealBase { ColorAnimation { duration: 350; easing.type: Easing.OutCubic } }
+
     readonly property color seal: Qt.hsva(
-        sealRaw.hsvHue,
-        Math.min(1, sealRaw.hsvSaturation + driftAmount * 0.05),
-        sealRaw.hsvValue,
-        sealRaw.a
+        sealBase.hsvHue,
+        Math.min(1, sealBase.hsvSaturation + driftAmount * 0.05),
+        sealBase.hsvValue,
+        sealBase.a
     )
 
     readonly property string serif: "Noto Serif CJK JP"

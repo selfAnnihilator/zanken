@@ -324,6 +324,8 @@ PanelWindow {
                     label: bar.root.indexKanji(index + 1)
                     active: bar.root.activeWs === (index + 1)
                     present: bar.root.existingWs.indexOf(index + 1) !== -1
+                    name: bar.root.wsNames[index + 1] || ""
+                    tint: bar.root.projectAccents[name] || ""
                     onActivated: bar.root.run("niri msg action focus-workspace " + (index + 1))
                 }
             }

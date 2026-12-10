@@ -78,21 +78,28 @@ workspace_session() {
 }
 
 # ---------- accent ----------
-# First theme colour no other project uses; cycles if all are taken.
-pick_accent() {
-  local colors used c
-  colors="$HOME/.config/zanken/current/theme/colors.toml"
-  used=$(cat "$PROJECTS_DIR"/*.toml 2>/dev/null | sed -n 's/^accent[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' | tr '[:upper:]' '[:lower:]')
-  local palette=()
-  for key in color4 color5 color6 color2 color3 color1 color12 color13 color14 color10 color11 color9; do
-    c=$(sed -n "s/^$key[[:space:]]*=[[:space:]]*\"\\(#[0-9a-fA-F]\\{6\\}\\)\".*/\\1/p" "$colors" 2>/dev/null | head -n1 | tr '[:upper:]' '[:lower:]')
-    [[ -n $c ]] && palette+=("$c")
-  done
-  (( ${#palette[@]} )) || { echo ""; return; }
-  for c in "${palette[@]}"; do
-    grep -qx "$c" <<<"$used" || { echo "$c"; return; }
-  done
-  echo "${palette[$(( $(ls "$PROJECTS_DIR"/*.toml 2>/dev/null | wc -l) % ${#palette[@]} ))]}"
+# A theme colour whose hue is far from the theme's own accent and from the
+# other projects' accents, so the switch is noticeable. Greys are skipped.
+pick_accent() { # [project name to ignore]
+  local colors="$HOME/.config/zanken/current/theme/colors.toml" used
+  used=$(for f in "$PROJECTS_DIR"/*.toml; do
+           [[ -f $f && $(basename "$f" .toml) != "${1:-}" ]] && toml_get accent "$f"
+         done 2>/dev/null || true)
+  [[ -f $colors ]] || return 0
+  python3 - "$colors" $used <<'PY'
+import colorsys, re, sys
+text = open(sys.argv[1]).read()
+vals = dict(re.findall(r'^(\w+)\s*=\s*"(#[0-9a-fA-F]{6})"', text, re.M))
+def hsv(c): return colorsys.rgb_to_hsv(*(int(c[i:i+2], 16) / 255 for i in (1, 3, 5)))
+def dist(a, b): d = abs(a - b) % 1; return min(d, 1 - d) * 360
+avoid = [hsv(c)[0] for c in [vals.get("accent", "")] + sys.argv[2:] if c]
+cands = [vals[k] for k in ("color1", "color2", "color3", "color4", "color5", "color6",
+                           "color9", "color10", "color11", "color12", "color13", "color14") if k in vals]
+cands = [c for c in dict.fromkeys(c.lower() for c in cands) if hsv(c)[1] > 0.25 and hsv(c)[2] > 0.35]
+if not cands: sys.exit()
+best = max(cands, key=lambda c: min([dist(hsv(c)[0], h) for h in avoid] or [180]))
+print(best)
+PY
 }
 
 # ---------- commands ----------
@@ -120,7 +127,7 @@ cmd_save() {
   dir=$( [[ $(zellij_state "$session") == running ]] && zellij_dir "$session" || true)
   [[ -n $dir ]] || dir=$( [[ -f $file ]] && expand_home "$(toml_get dir "$file")" || echo "$HOME")
   accent=$( [[ -f $file ]] && toml_get accent "$file" || true)
-  [[ -n $accent ]] || accent=$(pick_accent)
+  [[ -n $accent ]] || accent=$(pick_accent "$name")
 
   cat >"$file.tmp" <<EOF
 # Zanken project. Edit freely; "zanken project save" rewrites it.

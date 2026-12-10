@@ -1386,86 +1386,12 @@ Item {
         }
     }
 
-    // ---------- Weather state ----------
-    // Single curl to wttr.in?format=j1 backs both the bar glyph and the
-    // popup. Refreshed every 30 minutes; right-click the bar icon to
-    // force-refresh. The location is read from
-    //   ~/.config/zanken/weather/location
-    // (a single line, e.g. "Oslo" or "lat,lon"). Empty file / missing
-    // file means wttr.in falls back to IP geolocation. Click the place
-    // name in the popup to open that file in the editor.
-    readonly property string weatherLocationPath: Quickshell.env("HOME") + "/.config/zanken/weather/location"
-    property string weatherLocation: ""
-    property bool   weatherVisible: false
-    property bool   weatherLoaded: false
-    property bool   weatherUnavailable: false
-    property string weatherPlace: ""
-    property real   weatherTempC: 0
-    property real   weatherFeelsC: 0
-    property int    weatherWindKmh: 0
-    property string weatherWindDir: ""
-    property int    weatherHumidity: 0
-    property int    weatherUv: 0
-    property string weatherDesc: ""
-    property int    weatherCode: 0
-    property string weatherSunrise: ""
-    property string weatherSunset: ""
-    property real   weatherHighC: 0
-    property real   weatherLowC: 0
-    property var    weatherForecast: []
-    property string weatherUpdatedAt: ""
-
-    // Mirrors zanken-weather-icon's case statement so the bar glyph stays
-    // honest when a manual location overrides IP geolocation. `night`
-    // swaps the variants for codes that have one.
-    function weatherGlyph(code, night) {
-        const n = parseInt(code) || 0;
-        if (n === 113) return String.fromCodePoint(night ? 0xe32b : 0xe30d);
-        if (n === 116) return String.fromCodePoint(night ? 0xe32e : 0xe302);
-        if (n === 119 || n === 122) return String.fromCodePoint(0xe33d);
-        if (n === 143 || n === 248 || n === 260) return String.fromCodePoint(0xe313);
-        if (n === 176 || n === 263 || n === 353) return String.fromCodePoint(night ? 0xe333 : 0xe308);
-        if ([179,227,230,323,326,368].indexOf(n) !== -1) return String.fromCodePoint(night ? 0xe327 : 0xe30a);
-        if ([182,185,281,284,311,314,317,320,350,362,365,374,377].indexOf(n) !== -1) return String.fromCodePoint(0xe3ad);
-        if ([200,386,389,392,395].indexOf(n) !== -1) return String.fromCodePoint(0xe31d);
-        if ([266,293,296,299,302,305,308,356,359].indexOf(n) !== -1) return String.fromCodePoint(0xe318);
-        if ([329,332,335,338,371].indexOf(n) !== -1) return String.fromCodePoint(0xe31a);
-        return String.fromCodePoint(0xe33d);
-    }
-
-    function parseClock(s) {
-        const m = String(s).match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?\s*$/i);
-        if (!m) return -1;
-        let h = parseInt(m[1]);
-        const min = parseInt(m[2]);
-        if (m[3]) {
-            const pm = m[3].toUpperCase() === "PM";
-            if (h === 12) h = pm ? 12 : 0;
-            else if (pm) h += 12;
-        }
-        return h * 60 + min;
-    }
-
-    // Touching root.mm — the minute string from the 1Hz telemetry tick —
-    // forces this binding to recompute when the clock rolls a minute, so
-    // dusk flips the glyph without a fresh wttr fetch.
-    readonly property bool weatherIsNight: {
-        root.mm;
-        const sr = root.parseClock(root.weatherSunrise);
-        const ss = root.parseClock(root.weatherSunset);
-        if (sr < 0 || ss < 0) return false;
-        const now = new Date();
-        const cur = now.getHours() * 60 + now.getMinutes();
-        return cur < sr || cur >= ss;
-    }
-    readonly property string weatherIcon: root.weatherLoaded
-        ? root.weatherGlyph(root.weatherCode, root.weatherIsNight)
-        : ""
-
-    function fmtTemp(c) {
-        const v = Math.round(c);
-        return (v > 0 ? "+" : "") + v + "°";
-    }
+    // ---------- Weather ----------
+    // State, fetch and cache live in WeatherService.qml; only the popup's
+    // visibility stays here with the other cards.
+    property bool weatherVisible: false
+    readonly property alias weather: weatherService
+    WeatherService { id: weatherService; nav: root }
 
     // Wi-Fi signal-bars glyph from a 0-100% strength reading. Same ramp
     // the netProbe uses to drive the bar icon — shared so the Quick
@@ -1537,149 +1463,6 @@ Item {
         root.audioInputVisible = true;
         root.refreshAudioInputs();
     }
-    function refreshWeather() { weatherProbe.running = false; weatherProbe.running = true; }
-    function editWeatherLocation() {
-        root.run("mkdir -p \"$(dirname " + JSON.stringify(root.weatherLocationPath) + ")\""
-                 + " && touch " + JSON.stringify(root.weatherLocationPath)
-                 + " && zanken-launch-editor " + JSON.stringify(root.weatherLocationPath));
-        root.weatherVisible = false;
-    }
-
-    // ---------- Weather location file ----------
-    FileView {
-        id: weatherLocFile
-        path: root.weatherLocationPath
-        watchChanges: true
-        onFileChanged: reload()
-        // No location file = auto-geo; still show the cached forecast.
-        onLoadFailed: root.loadWeatherCache()
-        onLoaded: {
-            root.weatherLocation = weatherLocFile.text().trim();
-            root.loadWeatherCache();
-            // false→true edge so an in-flight probe doesn't swallow the
-            // new URL on a runtime location edit.
-            if (!root.modules.weather) return;
-            weatherProbe.running = false;
-            weatherProbe.running = true;
-        }
-    }
-
-    // ---------- Weather probe ----------
-    // wttr.in rate-limits; we cap at one fetch per 30 minutes plus
-    // refresh-on-demand. The location segment is empty for auto-geo and
-    // a URL-encoded city otherwise. encodeURIComponent keeps spaces and
-    // diacritics safe so "São Paulo" or "New York" work without escaping
-    // by hand.
-    readonly property string weatherUrl: {
-        const loc = root.weatherLocation;
-        return "https://wttr.in/" + (loc ? encodeURIComponent(loc) : "") + "?format=j1";
-    }
-    Process {
-        id: weatherProbe
-        running: false
-        command: ["bash", "-c",
-            "URL=" + JSON.stringify(root.weatherUrl) + ";"
-            + " j=$(curl -fsS --max-time 5 \"$URL\" 2>/dev/null);"
-            + " if [ -z \"$j\" ]; then printf 'ERR'; exit 0; fi;"
-            + " data=$(printf '%s' \"$j\" | jq -r '"
-            + "  .current_condition[0] as $c"
-            + "  | .weather as $w"
-            + "  | .nearest_area[0] as $a"
-            + "  | [$a.areaName[0].value, $c.temp_C, $c.FeelsLikeC,"
-            + "     $c.windspeedKmph, $c.winddir16Point, $c.humidity, $c.uvIndex,"
-            + "     $c.weatherDesc[0].value, $c.weatherCode,"
-            + "     $w[0].astronomy[0].sunrise, $w[0].astronomy[0].sunset,"
-            + "     $w[0].maxtempC, $w[0].mintempC,"
-            + "     $w[1].date, $w[1].maxtempC, $w[1].mintempC, $w[1].hourly[4].weatherCode,"
-            + "     $w[2].date, $w[2].maxtempC, $w[2].mintempC, $w[2].hourly[4].weatherCode]"
-            + "  | map(tostring) | join(\"|\")');"
-            + " printf 'OK|%s' \"$data\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const txt = this.text.trim();
-                const now = Date.now();
-                if (root.applyWeather(txt, now)) {
-                    // Keep it for the next start, tagged with time and place.
-                    weatherCache.setText(now + "\t" + root.weatherUrl + "\t" + txt);
-                } else {
-                    // Offline: whatever is shown (maybe from the cache) stays,
-                    // marked unavailable so the card can say so.
-                    root.weatherUnavailable = true;
-                }
-            }
-        }
-    }
-
-    // Last good forecast, replayed at start so the card is never empty
-    // while wttr.in is slow or unreachable. Ignored if the place changed.
-    FileView {
-        id: weatherCache
-        path: StandardPaths.writableLocation(StandardPaths.CacheLocation) + "/weather.txt"
-        blockLoading: true
-    }
-    function loadWeatherCache() {
-        if (root.weatherLoaded) return;
-        const parts = (weatherCache.text() || "").split("\t");
-        if (parts.length < 3 || parts[1] !== root.weatherUrl) return;
-        root.applyWeather(parts.slice(2).join("\t"), parseInt(parts[0]) || 0);
-    }
-
-    // When the shown forecast was fetched (ms); 0 = never.
-    property real weatherFetchedAt: 0
-    // Parses one `OK|…` probe line into the weather properties. Returns
-    // false (changing nothing) for anything else.
-    function applyWeather(txt, fetchedAt) {
-                if (!txt.startsWith("OK|")) return false;
-                const p = txt.substring(3).split("|");
-                if (p.length < 21) return false;
-                root.weatherPlace    = p[0];
-                root.weatherTempC    = parseFloat(p[1]);
-                root.weatherFeelsC   = parseFloat(p[2]);
-                root.weatherWindKmh  = parseInt(p[3]);
-                root.weatherWindDir  = p[4];
-                root.weatherHumidity = parseInt(p[5]);
-                root.weatherUv       = parseInt(p[6]);
-                root.weatherDesc     = p[7];
-                root.weatherCode     = parseInt(p[8]);
-                root.weatherSunrise  = p[9];
-                root.weatherSunset   = p[10];
-                root.weatherHighC    = parseFloat(p[11]);
-                root.weatherLowC     = parseFloat(p[12]);
-                const days = [];
-                for (let i = 0; i < 2; i++) {
-                    const off = 13 + i * 4;
-                    days.push({
-                        day:  Qt.formatDate(new Date(p[off]), "ddd").toUpperCase(),
-                        high: parseFloat(p[off + 1]),
-                        low:  parseFloat(p[off + 2]),
-                        code: parseInt(p[off + 3])
-                    });
-                }
-                root.weatherForecast = days;
-                root.weatherFetchedAt = fetchedAt;
-                root.weatherUpdatedAt = root.weatherAge(fetchedAt);
-                root.weatherLoaded = true;
-                root.weatherUnavailable = false;
-                return true;
-    }
-    // "08:42" for today, "9 DEC 08:42" for older fetches.
-    function weatherAge(ms) {
-        if (!ms) return "";
-        const d = new Date(ms);
-        const hm = Qt.formatTime(d, "hh:mm");
-        return d.toDateString() === new Date().toDateString()
-            ? hm : Qt.formatDate(d, "d MMM").toUpperCase() + " " + hm;
-    }
-
-    // Initial fetch is driven by weatherLocFile.onLoaded — this timer only
-    // handles the half-hourly refresh once the bar is settled.
-    Timer {
-        interval: 1800000
-        running: root.modules.weather
-        repeat: true
-        onTriggered: { weatherProbe.running = false; weatherProbe.running = true; }
-    }
-
     // ---------- Generic launcher ----------
     Process { id: runner; running: false }
     function run(cmd) {
@@ -2861,7 +2644,7 @@ Item {
         }
         function open(): void    { root.openWeather(); }
         function close(): void   { root.weatherVisible = false; }
-        function refresh(): void { root.refreshWeather(); }
+        function refresh(): void { root.weather.refresh(); }
     }
 
     // bind = SUPER, A, exec, qs ipc call aether toggle

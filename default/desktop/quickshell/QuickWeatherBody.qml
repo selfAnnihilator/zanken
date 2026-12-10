@@ -19,11 +19,11 @@ Item {
     function kbdHandle(event) {
         const k = event.key;
         if (k === Qt.Key_R) {
-            if (body.nav) body.nav.refreshWeather();
+            if (body.nav) body.nav.weather.refresh();
             return true;
         }
         if (k === Qt.Key_E) {
-            if (body.nav) body.nav.editWeatherLocation();
+            if (body.nav) body.nav.weather.editLocation();
             body.close();
             return true;
         }
@@ -36,8 +36,8 @@ Item {
             return true;
         }
         if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
-            if (body.kbdIndex === 0) { if (body.nav) body.nav.refreshWeather(); return true; }
-            if (body.kbdIndex === 1) { if (body.nav) body.nav.editWeatherLocation(); body.close(); return true; }
+            if (body.kbdIndex === 0) { if (body.nav) body.nav.weather.refresh(); return true; }
+            if (body.kbdIndex === 1) { if (body.nav) body.nav.weather.editLocation(); body.close(); return true; }
             return true;
         }
         return false;
@@ -63,13 +63,13 @@ Item {
                 elide: Text.ElideRight
                 text: {
                     if (!body.nav) return "";
-                    const src = body.nav.weatherLocation === "" ? "AUTO" : "MANUAL";
-                    if (!body.nav.weatherLoaded)
-                        return src + "  ·  " + (body.nav.weatherUnavailable ? "UNAVAILABLE" : "FETCHING…");
+                    const src = body.nav.weather.location === "" ? "AUTO" : "MANUAL";
+                    if (!body.nav.weather.loaded)
+                        return src + "  ·  " + (body.nav.weather.unavailable ? "UNAVAILABLE" : "FETCHING…");
                     // A cached or older forecast stays visible, labelled.
-                    return body.nav.weatherPlace.toUpperCase()
-                           + "  ·  " + (body.nav.weatherUnavailable ? "OFFLINE" : src)
-                           + "  ·  " + body.nav.weatherUpdatedAt;
+                    return body.nav.weather.place.toUpperCase()
+                           + "  ·  " + (body.nav.weather.unavailable ? "OFFLINE" : src)
+                           + "  ·  " + body.nav.weather.updatedAt;
                 }
                 color: placeMouse.containsMouse || body.kbdIndex === 1
                        ? body.root.seal : body.root.inkDeep
@@ -84,7 +84,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (body.nav) body.nav.editWeatherLocation();
+                        if (body.nav) body.nav.weather.editLocation();
                         body.close();
                     }
                 }
@@ -97,12 +97,12 @@ Item {
                 text: body.nav ? body.nav.icoRefresh : ""
                 restColor: body.kbdIndex === 0 ? body.root.seal : body.root.inkDeep
                 font.pixelSize: 18
-                onTriggered: if (body.nav) body.nav.refreshWeather()
+                onTriggered: if (body.nav) body.nav.weather.refresh()
             }
         }
 
         Item {
-            visible: body.nav && body.nav.weatherLoaded
+            visible: body.nav && body.nav.weather.loaded
             width: parent.width
             height: visible ? 80 : 0
 
@@ -110,7 +110,7 @@ Item {
                 id: heroGlyph
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: body.nav ? body.nav.weatherIcon : ""
+                text: body.nav ? body.nav.weather.icon : ""
                 color: body.root.seal
                 font.family: body.root.mono
                 font.pixelSize: 52
@@ -124,7 +124,7 @@ Item {
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignRight
-                    text: body.nav ? body.nav.fmtTemp(body.nav.weatherTempC) + "C" : ""
+                    text: body.nav ? body.nav.weather.fmtTemp(body.nav.weather.tempC) + "C" : ""
                     color: body.root.ink
                     font.family: body.root.mono
                     font.pixelSize: 34
@@ -135,7 +135,7 @@ Item {
                     width: parent.width
                     horizontalAlignment: Text.AlignRight
                     elide: Text.ElideRight
-                    text: body.nav ? body.nav.weatherDesc.toUpperCase() : ""
+                    text: body.nav ? body.nav.weather.desc.toUpperCase() : ""
                     color: body.root.inkDeep
                     font.family: body.root.mono
                     font.pixelSize: 10
@@ -145,10 +145,10 @@ Item {
         }
 
         Text {
-            visible: body.nav && !body.nav.weatherLoaded
+            visible: body.nav && !body.nav.weather.loaded
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: body.nav && body.nav.weatherUnavailable ? "WTTR.IN UNREACHABLE" : "FETCHING…"
+            text: body.nav && body.nav.weather.unavailable ? "WTTR.IN UNREACHABLE" : "FETCHING…"
             color: body.root.inkDeep
             font.family: body.root.mono
             font.pixelSize: 11
@@ -157,17 +157,17 @@ Item {
         }
 
         Grid {
-            visible: body.nav && body.nav.weatherLoaded
+            visible: body.nav && body.nav.weather.loaded
             width: parent.width
             columns: 4
             rowSpacing: 4
             columnSpacing: 8
             Repeater {
-                model: body.nav && body.nav.weatherLoaded ? [
-                    { label: "FEELS",    value: body.nav.fmtTemp(body.nav.weatherFeelsC) + "C" },
-                    { label: "WIND",     value: body.nav.weatherWindKmh + " " + body.nav.weatherWindDir },
-                    { label: "HUMIDITY", value: body.nav.weatherHumidity + "%" },
-                    { label: "UV",       value: String(body.nav.weatherUv) }
+                model: body.nav && body.nav.weather.loaded ? [
+                    { label: "FEELS",    value: body.nav.weather.fmtTemp(body.nav.weather.feelsC) + "C" },
+                    { label: "WIND",     value: body.nav.weather.windKmh + " " + body.nav.weather.windDir },
+                    { label: "HUMIDITY", value: body.nav.weather.humidity + "%" },
+                    { label: "UV",       value: String(body.nav.weather.uv) }
                 ] : []
                 delegate: Item {
                     required property var modelData
@@ -196,20 +196,20 @@ Item {
         }
 
         Rectangle {
-            visible: body.nav && body.nav.weatherLoaded
+            visible: body.nav && body.nav.weather.loaded
             width: parent.width; height: 1; color: body.root.sep
         }
 
         Item {
-            visible: body.nav && body.nav.weatherLoaded
+            visible: body.nav && body.nav.weather.loaded
             width: parent.width
             height: visible ? 28 : 0
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: body.nav
-                      ? String.fromCodePoint(0xe34c) + " " + body.nav.weatherSunrise
-                        + "   " + String.fromCodePoint(0xe34d) + " " + body.nav.weatherSunset
+                      ? String.fromCodePoint(0xe34c) + " " + body.nav.weather.sunrise
+                        + "   " + String.fromCodePoint(0xe34d) + " " + body.nav.weather.sunset
                       : ""
                 color: body.root.inkDeep
                 font.family: body.root.mono
@@ -220,14 +220,14 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
                 Text {
-                    text: body.nav ? "↑ " + body.nav.fmtTemp(body.nav.weatherHighC) : ""
+                    text: body.nav ? "↑ " + body.nav.weather.fmtTemp(body.nav.weather.highC) : ""
                     color: body.root.seal
                     font.family: body.root.mono
                     font.pixelSize: 12
                     font.weight: Font.Medium
                 }
                 Text {
-                    text: body.nav ? "↓ " + body.nav.fmtTemp(body.nav.weatherLowC) : ""
+                    text: body.nav ? "↓ " + body.nav.weather.fmtTemp(body.nav.weather.lowC) : ""
                     color: body.root.indigo
                     font.family: body.root.mono
                     font.pixelSize: 12
@@ -237,7 +237,7 @@ Item {
         }
 
         Repeater {
-            model: body.nav ? body.nav.weatherForecast : []
+            model: body.nav ? body.nav.weather.forecast : []
             delegate: Item {
                 required property var modelData
                 width: col.width
@@ -257,7 +257,7 @@ Item {
                     anchors.left: parent.left
                     anchors.leftMargin: 56
                     anchors.verticalCenter: parent.verticalCenter
-                    text: body.nav ? body.nav.weatherGlyph(modelData.code, false) : ""
+                    text: body.nav ? body.nav.weather.glyph(modelData.code, false) : ""
                     color: body.root.inkDeep
                     font.family: body.root.mono
                     font.pixelSize: 16
@@ -267,13 +267,13 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 10
                     Text {
-                        text: body.nav ? "↑ " + body.nav.fmtTemp(modelData.high) : ""
+                        text: body.nav ? "↑ " + body.nav.weather.fmtTemp(modelData.high) : ""
                         color: body.root.seal
                         font.family: body.root.mono
                         font.pixelSize: 11
                     }
                     Text {
-                        text: body.nav ? "↓ " + body.nav.fmtTemp(modelData.low) : ""
+                        text: body.nav ? "↓ " + body.nav.weather.fmtTemp(modelData.low) : ""
                         color: body.root.indigo
                         font.family: body.root.mono
                         font.pixelSize: 11

@@ -203,12 +203,12 @@ Item {
                 tone: !n.btPowered ? n.inkDeep : n.ink
             },
             weather: {
-                glyph: n.weatherUnavailable ? "?"
-                     : (n.weatherLoaded ? n.weatherIcon : "·"),
+                glyph: n.weather.unavailable ? "?"
+                     : (n.weather.loaded ? n.weather.icon : "·"),
                 label: "WEATHER",
-                sub: n.weatherUnavailable ? "OFFLINE"
-                     : (n.weatherLoaded ? Math.round(n.weatherTempC) + "°C" : "…"),
-                tone: n.weatherUnavailable ? n.inkDeep : n.ink
+                sub: n.weather.unavailable ? "OFFLINE"
+                     : (n.weather.loaded ? Math.round(n.weather.tempC) + "°C" : "…"),
+                tone: n.weather.unavailable ? n.inkDeep : n.ink
             },
             display: {
                 glyph: n.icoDisplay,

@@ -362,20 +362,20 @@ PanelWindow {
                 Component.onCompleted: bar.root.weatherAnchorItem = weatherMod
                 // Muted middle dot stands in until the first wttr fetch
                 // lands; a "?" marks an unreachable network.
-                glyph: bar.root.weatherUnavailable ? "?"
-                       : (bar.root.weatherLoaded ? bar.root.weatherIcon : "·")
-                tooltip: bar.root.weatherUnavailable
+                glyph: bar.root.weather.unavailable ? "?"
+                       : (bar.root.weather.loaded ? bar.root.weather.icon : "·")
+                tooltip: bar.root.weather.unavailable
                          ? "Weather offline"
-                         : (bar.root.weatherLoaded
-                            ? bar.root.weatherTempC + "°C"
+                         : (bar.root.weather.loaded
+                            ? bar.root.weather.tempC + "°C"
                             : "Weather…")
-                color: bar.root.weatherUnavailable ? bar.root.inkDeep : bar.root.ink
+                color: bar.root.weather.unavailable ? bar.root.inkDeep : bar.root.ink
                 fontSize: 17
                 onActivated: {
                     if (bar.root.weatherVisible) bar.root.weatherVisible = false;
                     else bar.root.openWeather();
                 }
-                onRightActivated: bar.root.refreshWeather()
+                onRightActivated: bar.root.weather.refresh()
             }
 
             // Aether / Display / Screenshots / Videos moved into the

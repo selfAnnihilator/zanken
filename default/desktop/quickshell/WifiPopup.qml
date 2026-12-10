@@ -17,7 +17,7 @@ CardWindow {
     anchorBarY: root.popupAnchorY
 
     title: "WI-FI"
-    subtitle: root.wifiRadioOn
+    subtitle: root.network.wifiRadioOn
         ? (wifiBody.activeNetwork ? "CONNECTED" : "NOT CONNECTED")
         : "RADIO OFF"
 

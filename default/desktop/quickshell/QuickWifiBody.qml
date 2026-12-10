@@ -26,22 +26,22 @@ Item {
 
     implicitHeight: col.implicitHeight + 8
 
-    function refresh() { if (body.nav) body.nav.refreshWifi(); }
+    function refresh() { if (body.nav) body.nav.network.refreshWifi(); }
     Component.onCompleted: body.refresh()
 
     // The Wi-Fi snapshot owns this state independently of the bar's uplink.
     readonly property string activeSsid: {
-      return body.nav.wifiRadioOn ? (body.nav.wifiSsid || "") : "";
+      return body.nav.network.wifiRadioOn ? (body.nav.network.wifiSsid || "") : "";
     }
 
     // The active network is shown exactly once in its own detail block.
     // Fall back to bar telemetry before the first scan completes.
     readonly property var activeNetwork: {
         const active = body.activeSsid;
-        const networks = body.nav.wifiNetworks || [];
+        const networks = body.nav.network.wifiNetworks || [];
         const inUse = active ? networks.find(n => n.ssid === active) : null;
         if (inUse) return inUse;
-        if (active) return { ssid: active, inUse: true, signal: body.nav.wifiSignal || 0, security: "" };
+        if (active) return { ssid: active, inUse: true, signal: body.nav.network.wifiSignal || 0, security: "" };
         return null;
     }
     readonly property var activeNetworkData: body.activeNetwork || ({
@@ -59,8 +59,8 @@ Item {
     // Known-available = in-range + saved to NM + not currently connected
     property var knownAvailableNetworks: {
         const active = body.activeSsid;
-        const known = new Set(body.nav.wifiKnownSsids || []);
-        return (body.nav.wifiNetworks || []).filter(n =>
+        const known = new Set(body.nav.network.wifiKnownSsids || []);
+        return (body.nav.network.wifiNetworks || []).filter(n =>
             !n.inUse && n.ssid !== active && known.has(n.ssid))
             .sort((a, b) => (b.signal || 0) - (a.signal || 0));
     }
@@ -68,29 +68,29 @@ Item {
     // Available = in-range + not connected + NOT saved to NM (new/unknown networks)
     property var availableNetworks: {
         const active = body.activeSsid;
-        const known = new Set(body.nav.wifiKnownSsids || []);
-        return (body.nav.wifiNetworks || []).filter(n =>
+        const known = new Set(body.nav.network.wifiKnownSsids || []);
+        return (body.nav.network.wifiNetworks || []).filter(n =>
             !n.inUse && n.ssid !== active && !known.has(n.ssid))
             .sort((a, b) => (b.signal || 0) - (a.signal || 0));
     }
 
     // Keyboard: one list in display order (saved first, then new).
-    readonly property var _kbdNets: body.nav.wifiRadioOn
+    readonly property var _kbdNets: body.nav.network.wifiRadioOn
         ? body.knownAvailableNetworks.slice(0, 6).concat(body.availableNetworks) : []
     property string kbdSsid: ""
     function _connect(net) {
-        if (!net || net.ssid === (body.nav.wifiConnectingSSID || "")) return;
+        if (!net || net.ssid === (body.nav.network.wifiConnectingSSID || "")) return;
         const hasSec = net.security && net.security !== "" && net.security !== "none";
-        const isKnown = (body.nav.wifiKnownSsids || []).includes(net.ssid);
+        const isKnown = (body.nav.network.wifiKnownSsids || []).includes(net.ssid);
         if (hasSec && !isKnown) body.pendingConnectSsid = net.ssid;
-        else body.nav.connectWifi(net.ssid, "");
+        else body.nav.network.connectWifi(net.ssid, "");
     }
     function kbdHandle(event) {
         const k = event.key;
         if (k === Qt.Key_Escape && body.pendingConnectSsid !== "") { body.pendingConnectSsid = ""; return true; }
-        if (k === Qt.Key_T) { body.nav.toggleWifiRadio(); return true; }
-        if (k === Qt.Key_R) { body.nav.refreshWifi(); return true; }
-        if (k === Qt.Key_D) { if (body.activeNetwork) body.nav.disconnectWifi(); return true; }
+        if (k === Qt.Key_T) { body.nav.network.toggleWifiRadio(); return true; }
+        if (k === Qt.Key_R) { body.nav.network.refreshWifi(); return true; }
+        if (k === Qt.Key_D) { if (body.activeNetwork) body.nav.network.disconnectWifi(); return true; }
         const nets = body._kbdNets;
         if (nets.length === 0) return false;
         let i = nets.findIndex(n => n.ssid === body.kbdSsid);
@@ -117,9 +117,9 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: !body.nav.wifiRadioOn ? "RADIO OFF"
-                      : body.nav.wifiScanning ? "SCANNING…"
-                      : (body.nav.wifiNetworks || []).length + " NETWORKS"
+                text: !body.nav.network.wifiRadioOn ? "RADIO OFF"
+                      : body.nav.network.wifiScanning ? "SCANNING…"
+                      : (body.nav.network.wifiNetworks || []).length + " NETWORKS"
                 color: body.root.inkDeep
                 font.family: body.root.mono
                 font.pixelSize: 10
@@ -131,16 +131,16 @@ Item {
                 spacing: 8
                 QuickButton {
                     root: body.root
-                    label: body.nav.wifiRadioOn ? "RADIO OFF" : "RADIO ON"
-                    onClicked: body.nav.toggleWifiRadio()
+                    label: body.nav.network.wifiRadioOn ? "RADIO OFF" : "RADIO ON"
+                    onClicked: body.nav.network.toggleWifiRadio()
                 }
                 QuickButton {
                     root: body.root
-                    visible: body.nav.wifiRadioOn
+                    visible: body.nav.network.wifiRadioOn
                     glyph: body.nav.icoRefresh
-                    label: body.nav.wifiScanning ? "SCANNING" : "SCAN"
-                    selected: body.nav.wifiScanning
-                    onClicked: if (!body.nav.wifiScanning) body.nav.refreshWifi()
+                    label: body.nav.network.wifiScanning ? "SCANNING" : "SCAN"
+                    selected: body.nav.network.wifiScanning
+                    onClicked: if (!body.nav.network.wifiScanning) body.nav.network.refreshWifi()
                 }
             }
         }
@@ -209,7 +209,7 @@ Item {
         Text {
             width: parent.width
             height: 60
-            visible: !body.nav.wifiRadioOn
+            visible: !body.nav.network.wifiRadioOn
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: "RADIO OFF"
@@ -224,7 +224,7 @@ Item {
         Column {
             width: parent.width
             spacing: 4
-            visible: body.nav.wifiRadioOn && body.activeNetwork !== null
+            visible: body.nav.network.wifiRadioOn && body.activeNetwork !== null
 
             Text {
                 text: "CONNECTED"
@@ -253,7 +253,7 @@ Item {
                     anchors.top: parent.top
                     anchors.topMargin: 8
                     width: 20
-                    text: body.nav.wifiBarsGlyph(body.activeNetworkData.signal || 0)
+                    text: body.nav.network.wifiBarsGlyph(body.activeNetworkData.signal || 0)
                     color: body.root.seal
                     font.family: body.root.mono
                     font.pixelSize: 14
@@ -297,7 +297,7 @@ Item {
                     anchors.topMargin: 3
                     elide: Text.ElideRight
                     text: (body.activeNetworkData.security || "OPEN").toUpperCase()
-                        + " · " + (body.nav.wifiConnectionDetails.band || "LINK ACTIVE")
+                        + " · " + (body.nav.network.wifiConnectionDetails.band || "LINK ACTIVE")
                     color: body.root.inkDeep
                     font.family: body.root.mono
                     font.pixelSize: 9
@@ -325,7 +325,7 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 body.detailsExpanded = !body.detailsExpanded;
-                                if (body.detailsExpanded) body.nav.refreshWifiDetails();
+                                if (body.detailsExpanded) body.nav.network.refreshWifiDetails();
                             }
                         }
                     }
@@ -342,7 +342,7 @@ Item {
                             anchors.margins: -5
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: body.nav.disconnectWifi()
+                            onClicked: body.nav.network.disconnectWifi()
                         }
                     }
                 }
@@ -356,10 +356,10 @@ Item {
                     anchors.bottomMargin: 7
                     visible: body.detailsExpanded
                     elide: Text.ElideRight
-                    text: body.nav.wifiDetailsLoading
+                    text: body.nav.network.wifiDetailsLoading
                         ? "READING LINK…"
-                        : ((body.nav.wifiConnectionDetails.address || "NO IPV4")
-                            + " · " + (body.nav.wifiConnectionDetails.gateway || "NO GATEWAY"))
+                        : ((body.nav.network.wifiConnectionDetails.address || "NO IPV4")
+                            + " · " + (body.nav.network.wifiConnectionDetails.gateway || "NO GATEWAY"))
                     color: body.root.inkDeep
                     font.family: body.root.mono
                     font.pixelSize: 9
@@ -372,7 +372,7 @@ Item {
         Column {
             width: parent.width
             spacing: 0
-            visible: body.nav.wifiRadioOn && body.knownAvailableNetworks.length > 0
+            visible: body.nav.network.wifiRadioOn && body.knownAvailableNetworks.length > 0
 
             Text {
                 text: "SAVED NEARBY"
@@ -399,8 +399,8 @@ Item {
                     width: parent.width
                     height: 34
 
-                    readonly property bool isConnecting: modelData.ssid === (body.nav.wifiConnectingSSID || "")
-                    readonly property bool hasFailed: modelData.ssid === (body.nav.wifiConnectError || "")
+                    readonly property bool isConnecting: modelData.ssid === (body.nav.network.wifiConnectingSSID || "")
+                    readonly property bool hasFailed: modelData.ssid === (body.nav.network.wifiConnectError || "")
 
                     Text {
                         id: knSigIcon
@@ -408,7 +408,7 @@ Item {
                         anchors.leftMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         width: 20
-                        text: body.nav.wifiBarsGlyph(modelData.signal || 0)
+                        text: body.nav.network.wifiBarsGlyph(modelData.signal || 0)
                         color: body.root.inkDeep
                         font.family: body.root.mono
                         font.pixelSize: 14
@@ -470,7 +470,7 @@ Item {
                                 anchors.margins: -5
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: body.nav.forgetWifi(modelData.ssid)
+                                onClicked: body.nav.network.forgetWifi(modelData.ssid)
                             }
                         }
                     }
@@ -484,7 +484,7 @@ Item {
                         onClicked: {}
                         onDoubleClicked: {
                             if (isConnecting) return;
-                            body.nav.connectWifi(modelData.ssid, "");
+                            body.nav.network.connectWifi(modelData.ssid, "");
                         }
                     }
 
@@ -502,9 +502,9 @@ Item {
         // === NEARBY (new networks, sorted strongest first) ===
         Text {
             width: parent.width
-            visible: body.nav.wifiRadioOn
-                  && (body.availableNetworks.length > 0 || body.nav.wifiScanning)
-            text: body.nav.wifiScanning ? "NEARBY · SCANNING…" : "NEARBY"
+            visible: body.nav.network.wifiRadioOn
+                  && (body.availableNetworks.length > 0 || body.nav.network.wifiScanning)
+            text: body.nav.network.wifiScanning ? "NEARBY · SCANNING…" : "NEARBY"
             color: body.root.inkDeep
             font.family: body.root.mono
             font.pixelSize: 9
@@ -516,8 +516,8 @@ Item {
         Column {
             width: parent.width
             spacing: 0
-            visible: body.nav.wifiRadioOn
-                  && (body.availableNetworks.length > 0 || body.nav.wifiScanning)
+            visible: body.nav.network.wifiRadioOn
+                  && (body.availableNetworks.length > 0 || body.nav.network.wifiScanning)
 
             ListView {
                 id: availList
@@ -543,8 +543,8 @@ Item {
 
                     readonly property bool isActive: modelData.inUse === true
                         || modelData.ssid === body.activeSsid
-                    readonly property bool isConnecting: modelData.ssid === (body.nav.wifiConnectingSSID || "")
-                    readonly property bool hasFailed: modelData.ssid === (body.nav.wifiConnectError || "")
+                    readonly property bool isConnecting: modelData.ssid === (body.nav.network.wifiConnectingSSID || "")
+                    readonly property bool hasFailed: modelData.ssid === (body.nav.network.wifiConnectError || "")
 
                     // Top row
                     Item {
@@ -565,7 +565,7 @@ Item {
                             anchors.leftMargin: 8
                             anchors.verticalCenter: parent.verticalCenter
                             width: 20
-                            text: body.nav.wifiBarsGlyph(modelData.signal || 0)
+                            text: body.nav.network.wifiBarsGlyph(modelData.signal || 0)
                             color: isActive ? body.root.seal : body.root.inkDeep
                             font.family: body.root.mono
                             font.pixelSize: 14
@@ -620,11 +620,11 @@ Item {
                                 const hasSec = modelData.security
                                     && modelData.security !== ""
                                     && modelData.security !== "none";
-                                const isKnown = (body.nav.wifiKnownSsids || []).includes(modelData.ssid);
+                                const isKnown = (body.nav.network.wifiKnownSsids || []).includes(modelData.ssid);
                                 if (hasSec && !isActive && !isKnown) {
                                     body.pendingConnectSsid = modelData.ssid;
                                 } else {
-                                    body.nav.connectWifi(modelData.ssid, "");
+                                    body.nav.network.connectWifi(modelData.ssid, "");
                                 }
                             }
                         }
@@ -719,7 +719,7 @@ Item {
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
                                     if (passInput.text.length > 0) {
-                                        body.nav.connectWifi(body.pendingConnectSsid, passInput.text);
+                                        body.nav.network.connectWifi(body.pendingConnectSsid, passInput.text);
                                         passInput.text = "";
                                         body.pendingConnectSsid = "";
                                     }
@@ -766,7 +766,7 @@ Item {
                                 selectedTextColor: body.root.paper
                                 Keys.onReturnPressed: {
                                     if (text.length > 0) {
-                                        body.nav.connectWifi(body.pendingConnectSsid, text);
+                                        body.nav.network.connectWifi(body.pendingConnectSsid, text);
                                         text = "";
                                         body.pendingConnectSsid = "";
                                     }
@@ -794,9 +794,9 @@ Item {
         Text {
             width: parent.width
             height: 36
-            visible: body.nav.wifiRadioOn
-                  && !body.nav.wifiScanning
-                  && body.nav.wifiNetworks.length === 0
+            visible: body.nav.network.wifiRadioOn
+                  && !body.nav.network.wifiScanning
+                  && body.nav.network.wifiNetworks.length === 0
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: "NO NETWORKS FOUND"

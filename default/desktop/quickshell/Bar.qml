@@ -439,14 +439,14 @@ PanelWindow {
                 id: netMod
                 visible: bar.root.modules.network
                 root: bar.root
-                glyph: bar.root.netIcon
+                glyph: bar.root.network.netIcon
                 tooltip: {
                     let connection = "Offline";
-                    if (bar.root.netKind === "eth")
+                    if (bar.root.network.netKind === "eth")
                         connection = bar.root.vpnStatus.uplinkKind === "usb" ? "USB tethering" : "Ethernet";
-                    if (bar.root.netKind === "wifi") {
-                        const name = bar.root.wifiSsid || "(hidden)";
-                        connection = "Wi-Fi · " + name + " · " + bar.root.wifiSignal + "%";
+                    if (bar.root.network.netKind === "wifi") {
+                        const name = bar.root.network.wifiSsid || "(hidden)";
+                        connection = "Wi-Fi · " + name + " · " + bar.root.network.wifiSignal + "%";
                     }
                     return connection + (bar.root.vpnStatus.enabled
                         ? " · " + bar.root.vpnStatus.description + " · Right-click for VPN controls" : "");

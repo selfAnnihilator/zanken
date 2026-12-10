@@ -186,14 +186,14 @@ Item {
                 tone: n.audio.muted ? n.seal : n.ink
             },
             network: {
-                glyph: n.netIcon,
-                label: n.netKind === "wifi" ? "WI-FI"
-                       : n.netKind === "eth"  ? "ETHERNET"
+                glyph: n.network.netIcon,
+                label: n.network.netKind === "wifi" ? "WI-FI"
+                       : n.network.netKind === "eth"  ? "ETHERNET"
                                               : "OFFLINE",
-                sub: n.netKind === "wifi"
-                     ? ((n.wifiSsid || "(hidden)") + " · " + n.wifiSignal + "%")
-                     : n.netKind === "eth" ? "CONNECTED" : "—",
-                tone: n.netKind === "none" ? n.inkDeep : n.ink
+                sub: n.network.netKind === "wifi"
+                     ? ((n.network.wifiSsid || "(hidden)") + " · " + n.network.wifiSignal + "%")
+                     : n.network.netKind === "eth" ? "CONNECTED" : "—",
+                tone: n.network.netKind === "none" ? n.inkDeep : n.ink
             },
             bluetooth: {
                 glyph: n.btIcon,

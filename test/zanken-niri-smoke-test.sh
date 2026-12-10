@@ -241,10 +241,10 @@ rg -Fq 'property bool detailsExpanded: false' "$ROOT/default/desktop/quickshell/
 rg -Fq 'text: "CONNECTED"' "$ROOT/default/desktop/quickshell/QuickWifiBody.qml" || fail "Wi-Fi panel presents one dedicated connected-network state"
 rg -Fq 'text: "SAVED NEARBY"' "$ROOT/default/desktop/quickshell/QuickWifiBody.qml" || fail "Wi-Fi panel separates saved nearby networks"
 rg -Fq '"NEARBY · SCANNING…" : "NEARBY"' "$ROOT/default/desktop/quickshell/QuickWifiBody.qml" || fail "Wi-Fi panel separates new nearby networks"
-rg -Fq 'function refreshWifiDetails()' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "Wi-Fi panel can read active connection diagnostics"
+rg -Fq 'function refreshWifiDetails()' "$ROOT/default/desktop/quickshell/NetworkService.qml" || fail "Wi-Fi panel can read active connection diagnostics"
 rg -Fq 'target: "wifi"' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "Wi-Fi panel can be opened through Quickshell IPC"
-rg -Fq 'function parseWifiNetworks(scanText)' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "Wi-Fi scan results have one shared normalizer"
-rg -Fq 'const scan = root.parseWifiNetworks(wifiQuickOut.text);' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "Wi-Fi publishes cached state through its shared normalizer"
+rg -Fq 'function parseWifiNetworks(scanText)' "$ROOT/default/desktop/quickshell/NetworkService.qml" || fail "Wi-Fi scan results have one shared normalizer"
+rg -Fq 'const scan = network.parseWifiNetworks(wifiQuickOut.text);' "$ROOT/default/desktop/quickshell/NetworkService.qml" || fail "Wi-Fi publishes cached state through its shared normalizer"
 pass "Wi-Fi panel keeps the connected network singular and diagnostics on demand"
 
 rg -Fq 'readonly property string icoCharging: String.fromCodePoint(0xf0084)' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "battery telemetry defines a charging glyph"

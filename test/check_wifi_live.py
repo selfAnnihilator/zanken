@@ -20,8 +20,8 @@ parser.add_argument("--source", type=Path, default=Path(__file__).resolve().pare
 parser.add_argument("--case", default="all")
 args = parser.parse_args()
 navbar = (args.source / "Navbar.qml").read_text()
-state = navbar[navbar.index('    property string wifiSsid:'):navbar.index('    property string btIcon:')]
-probes = navbar[navbar.index('    // ---------- Wi-Fi live-refresh timer'):navbar.index('    // ---------- Idle inhibitor')]
+# Wi-Fi state, probes and nmcli control live in NetworkService.qml, loaded
+# as is; Navbar contributes only openWifi().
 open_wifi = navbar[navbar.index('    function openWifi()'):navbar.index('    function openBluetooth()')]
 
 with tempfile.TemporaryDirectory(prefix="zanken-wifi-check-") as directory:
@@ -33,6 +33,9 @@ with tempfile.TemporaryDirectory(prefix="zanken-wifi-check-") as directory:
   # The popup is chrome around QuickWifiBody, which holds the real UI.
   for name in ("WifiPopup.qml", "QuickWifiBody.qml", "QuickButton.qml"):
     shutil.copy2(args.source / name, config / name)
+  # Keep fixtures on PATH; production login profiles would replace it.
+  (config / "NetworkService.qml").write_text(
+    (args.source / "NetworkService.qml").read_text().replace('"bash", "-lc"', '"bash", "-c"'))
   shutil.copy2(args.source / "ToggleSwitch.qml" if (args.source / "ToggleSwitch.qml").exists()
     else Path(__file__).resolve().parents[1] / "default/desktop/quickshell/ToggleSwitch.qml", config / "ToggleSwitch.qml")
   # Keep the real popup/delegates; replace only the compositor-owned surface.
@@ -83,16 +86,12 @@ ShellRoot {
     property real popupAnchorX: 0
     property real popupAnchorY: 0
     property var vpnStatus: ({enabled: false, isProtected: false, needsAttention: false, state: "disconnected", connectionLabel: "", description: ""})
-    function wifiBarsGlyph(pct) { return "wifi"; }
+    readonly property alias network: networkService
+    NetworkService { id: networkService; nav: root }
     function closeAllCards() {}
     function anchorPopupTo(item) {}
     function run(command) { action.exec(["bash", "-c", command]); }
     Process { id: action }
-    // Wi-Fi events also re-run the bar's uplink probe, which lives outside
-    // the extracted section.
-    QtObject { id: netProbe; property bool running: false }
-%s
-%s
 %s
     WifiPopup {
       id: wifiPopup
@@ -109,29 +108,30 @@ ShellRoot {
     IpcHandler {
       target: "test"
       function snapshot(): string {
-        return JSON.stringify({radio: root.wifiRadioOn, ssid: wifiPopup.activeSsid,
-          active: wifiPopup.activeNetwork, connecting: root.wifiConnectingSSID,
-          error: root.wifiConnectError, networks: root.wifiNetworks,
-          known: root.wifiKnownSsids, saved: wifiPopup.knownAvailableNetworks,
-          details: root.wifiConnectionDetails, scanning: root.wifiScanning,
+        const n = root.network;
+        return JSON.stringify({radio: n.wifiRadioOn, ssid: wifiPopup.activeSsid,
+          active: wifiPopup.activeNetwork, connecting: n.wifiConnectingSSID,
+          error: n.wifiConnectError, networks: n.wifiNetworks,
+          known: n.wifiKnownSsids, saved: wifiPopup.knownAvailableNetworks,
+          details: n.wifiConnectionDetails, scanning: n.wifiScanning,
           password: wifiPopup.pendingConnectPassword || "",
           passwordField: root.visiblePasswordText(wifiPopup)});
       }
       function open(): void { root.openWifi(); }
       function close(): void { root.wifiVisible = false; }
-      function connect(ssid: string): void { root.connectWifi(ssid, ""); }
-      function refresh(): void { root.refreshWifi(); }
+      function connect(ssid: string): void { root.network.connectWifi(ssid, ""); }
+      function refresh(): void { root.network.refreshWifi(); }
       function reload(): void { Quickshell.reload(false); }
-      function parse(text: string): string { return JSON.stringify(root.parseWifiNetworks(text)); }
+      function parse(text: string): string { return JSON.stringify(root.network.parseWifiNetworks(text)); }
       function password(ssid: string, text: string): void {
         wifiPopup.pendingConnectSsid = ssid;
         wifiPopup.pendingConnectPassword = text;
       }
-      function forget(ssid: string): void { root.forgetWifi(ssid); }
+      function forget(ssid: string): void { root.network.forgetWifi(ssid); }
     }
   }
 }
-''' % (state, probes, open_wifi)
+''' % (open_wifi,)
   # Keep fixtures on PATH; production login profiles would replace it.
   (config / "shell.qml").write_text(qml.replace('"bash", "-lc"', '"bash", "-c"'))
   mock_bin = root / "bin"

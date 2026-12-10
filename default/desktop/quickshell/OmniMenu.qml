@@ -57,6 +57,7 @@ Item {
     // navbar-less setup see nothing instead of broken rows).
     AppScan { id: appScan }
     NavbarApps { id: navbarApps }
+    OpenWindows { id: openWindows }
     Tuis { id: tuis }
     readonly property alias appsLoaded: appScan.loaded
 
@@ -388,6 +389,7 @@ Item {
         root.visible_ = true;
         if (root.navbar) root.navbar.logUse("popup:omnimenu");
         navbarApps.probe();
+        openWindows.probe();
         Qt.callLater(function() { if (root.visible_) card.forceActiveFocus(); });
     }
     function close() { root.visible_ = false; }
@@ -437,7 +439,7 @@ Item {
     readonly property var allItems: {
         // Read modules.off so the list re-filters live when shell.json changes.
         const _off = root.modules ? root.modules.off : null;
-        return root.zanken.concat(appScan.apps).concat(navbarApps.items).concat(tuis.items)
+        return root.zanken.concat(openWindows.items).concat(appScan.apps).concat(navbarApps.items).concat(tuis.items)
             .concat(themes.items).concat(lockThemes.items)
             .filter(function(it) { return root.moduleOn(root.moduleOfCommand(it.exec)); });
     }

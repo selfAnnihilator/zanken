@@ -70,6 +70,7 @@ const fileIcons = {
 const categoryNav = [
     { title: "Quick",   icon: "󱎫", category: "Browse", isCategory: true, target: "Quick",       keywords: "quick settings panel tray toggle popup display weather calendar aether screenshots videos brightness volume mute" },
     { title: "Apps",    icon: "󰀻", category: "Browse", isCategory: true, target: "App",         keywords: "apps applications launcher programs software desktop" },
+    { title: "Windows", icon: "󰖯", category: "Browse", isCategory: true, target: "Windows",     keywords: "windows switch focus open running" },
     { title: "Files",   icon: "󰉋", category: "Browse", isCategory: true, target: fileCategory,  keywords: "files file search find folder browse path open image picture document text fd" },
     { title: "GitHub",  icon: "󰊤", category: "Browse", isCategory: true, target: ghCategory,    keywords: "github gh repo repository search code clone star issue pull request pr open source git" },
     { title: "Favourites", icon: "󰓎", category: "Browse", isCategory: true, target: favCategory,  keywords: "favourites favorites favs starred pinned bookmarks marked" },
@@ -121,6 +122,7 @@ const zankenItems = [
     // ----- Setup -----
 { title: "Enable Hibernate",     icon: "󰤁", category: "Setup",   keywords: "hibernate enable setup swap sleep power disk s4",                                                  exec: "zanken-hibernation-setup",  tui: "zanken-launch-floating-terminal-with-presentation" },
     { title: "Disable Hibernate",    icon: "󰤁", category: "Setup",   keywords: "hibernate disable remove swap sleep power",                                                             exec: "zanken-hibernation-remove", tui: "zanken-launch-floating-terminal-with-presentation" },
+    { title: "Hybrid GPU",           icon: "󰢮", category: "Setup",   keywords: "hybrid gpu nvidia integrated dedicated discrete graphics switch toggle battery supergfxctl",             exec: "zanken-toggle-hybrid-gpu",  tui: "zanken-launch-floating-terminal-with-presentation" },
     { title: "Niri Config",          icon: "󰢨", category: "Setup",   keywords: "niri compositor config window manager kdl edit settings",                                              exec: "zanken-launch-editor ~/.config/niri/config.kdl" },
     { title: "Default: Qutebrowser", icon: "󰖟", category: "Setup",   keywords: "default browser set qutebrowser keyboard vim",                                                             exec: "zanken-default-browser qutebrowser" },
     { title: "Default: Chrome",      icon: "󰊯", category: "Setup",   keywords: "default browser set chrome google chromium",                                                           exec: "zanken-default-browser chrome" },

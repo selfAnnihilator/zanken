@@ -21,7 +21,7 @@ CardWindow {
                  ? filteredClipHistory.length + " / " + root.clipHistory.length + " ITEMS"
                  : root.clipHistory.length > 0 ? root.clipHistory.length + " ITEMS" : "EMPTY")
               : activeTab === 1
-                ? root.screenshotFiles.length + " SCREENSHOTS"
+                ? root.captures.screenshotFiles.length + " SCREENSHOTS"
                 : (clipFiles.length > 0 ? clipFiles.length + " FILES" : "NO FILES IN CLIPBOARD")
 
     onDismiss: root.clipboardVisible = false
@@ -415,12 +415,12 @@ CardWindow {
             width: parent.width
             visible: clipPopup.activeTab === 1
             height: clipPopup.activeTab === 1
-                    ? (clipPopup.root.screenshotFiles.length > 0 ? shotGrid.implicitHeight + 16 : 52)
+                    ? (clipPopup.root.captures.screenshotFiles.length > 0 ? shotGrid.implicitHeight + 16 : 52)
                     : 0
             clip: true
 
             Text {
-                visible: clipPopup.root.screenshotFiles.length === 0
+                visible: clipPopup.root.captures.screenshotFiles.length === 0
                 anchors.centerIn: parent
                 text: "No screenshots found"
                 color: clipPopup.root.muted
@@ -430,7 +430,7 @@ CardWindow {
 
             Grid {
                 id: shotGrid
-                visible: clipPopup.root.screenshotFiles.length > 0
+                visible: clipPopup.root.captures.screenshotFiles.length > 0
                 columns: 3
                 rowSpacing: 6
                 columnSpacing: 6
@@ -441,10 +441,10 @@ CardWindow {
                 }
 
                 Repeater {
-                    model: Math.min(clipPopup.root.screenshotFiles.length, 12)
+                    model: Math.min(clipPopup.root.captures.screenshotFiles.length, 12)
                     delegate: Item {
                         required property int index
-                        readonly property var entry: clipPopup.root.screenshotFiles[index] || null
+                        readonly property var entry: clipPopup.root.captures.screenshotFiles[index] || null
                         width: (shotGrid.width - 12) / 3
                         height: width * 9 / 16
 
@@ -476,7 +476,7 @@ CardWindow {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                if (entry) clipPopup.root.copyScreenshotToClipboard(entry.path);
+                                if (entry) clipPopup.root.captures.copyScreenshotToClipboard(entry.path);
                             }
                         }
                     }

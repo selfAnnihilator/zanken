@@ -22,9 +22,9 @@ Item {
     implicitHeight: col.implicitHeight + 8
 
     function reset() {
-        body.nav.screenshotPage = 0;
-        body.nav.selectedScreenshot = 0;
-        body.nav.refreshScreenshots();
+        body.nav.captures.screenshotPage = 0;
+        body.nav.captures.selectedScreenshot = 0;
+        body.nav.captures.refreshScreenshots();
     }
     Component.onCompleted: if (body.embedded) { body.nav.screenshotsEmbedded = true; body.reset(); }
     Component.onDestruction: if (body.embedded && body.nav) body.nav.screenshotsEmbedded = false
@@ -42,17 +42,17 @@ Item {
     function kbdHandle(event) {
         const r = body.nav;
         const k = event.key;
-        if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_Tab) r.moveScreenshotSelection(1);
-        else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Backtab) r.moveScreenshotSelection(-1);
-        else if (k === Qt.Key_Down || k === Qt.Key_J) r.moveScreenshotRow(1);
-        else if (k === Qt.Key_Up || k === Qt.Key_K) r.moveScreenshotRow(-1);
-        else if (k === Qt.Key_N || k === Qt.Key_PageDown) r.pageScreenshots(1);
-        else if (k === Qt.Key_P || k === Qt.Key_PageUp) r.pageScreenshots(-1);
+        if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_Tab) r.captures.moveScreenshotSelection(1);
+        else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Backtab) r.captures.moveScreenshotSelection(-1);
+        else if (k === Qt.Key_Down || k === Qt.Key_J) r.captures.moveScreenshotRow(1);
+        else if (k === Qt.Key_Up || k === Qt.Key_K) r.captures.moveScreenshotRow(-1);
+        else if (k === Qt.Key_N || k === Qt.Key_PageDown) r.captures.pageScreenshots(1);
+        else if (k === Qt.Key_P || k === Qt.Key_PageUp) r.captures.pageScreenshots(-1);
         else if (k === Qt.Key_O || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
-            body.openEntry(r.selectedScreenshotEntry);
-        else if (k === Qt.Key_C) { if (r.selectedScreenshotEntry) r.copyScreenshotToClipboard(r.selectedScreenshotEntry.path); }
+            body.openEntry(r.captures.selectedScreenshotEntry);
+        else if (k === Qt.Key_C) { if (r.captures.selectedScreenshotEntry) r.captures.copyScreenshotToClipboard(r.captures.selectedScreenshotEntry.path); }
         else if (k === Qt.Key_S) body.capture();
-        else if (k === Qt.Key_R) r.refreshScreenshots();
+        else if (k === Qt.Key_R) r.captures.refreshScreenshots();
         else return false;
         return true;
     }
@@ -71,9 +71,9 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: body.nav.screenshotFiles.length === 0 ? "NO RECENT CAPTURES"
-                      : "PAGE " + (body.nav.screenshotPage + 1) + " / " + body.nav.screenshotPageCount
-                        + "  ·  " + body.nav.screenshotFiles.length + " TOTAL"
+                text: body.nav.captures.screenshotFiles.length === 0 ? "NO RECENT CAPTURES"
+                      : "PAGE " + (body.nav.captures.screenshotPage + 1) + " / " + body.nav.captures.screenshotPageCount
+                        + "  ·  " + body.nav.captures.screenshotFiles.length + " TOTAL"
                 color: body.root.inkDeep
                 font.family: body.root.mono
                 font.pixelSize: 10
@@ -87,8 +87,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     root: body.root
                     text: "‹"
-                    opacity: body.nav.screenshotPage > 0 ? 1.0 : 0.3
-                    onTriggered: body.nav.pageScreenshots(-1)
+                    opacity: body.nav.captures.screenshotPage > 0 ? 1.0 : 0.3
+                    onTriggered: body.nav.captures.pageScreenshots(-1)
                 }
                 CalendarChevron {
                     anchors.verticalCenter: parent.verticalCenter
@@ -96,14 +96,14 @@ Item {
                     text: body.nav.icoRefresh
                     restColor: body.root.inkDeep
                     font.pixelSize: 18
-                    onTriggered: body.nav.refreshScreenshots()
+                    onTriggered: body.nav.captures.refreshScreenshots()
                 }
                 CalendarChevron {
                     anchors.verticalCenter: parent.verticalCenter
                     root: body.root
                     text: "›"
-                    opacity: body.nav.screenshotPage < body.nav.screenshotPageCount - 1 ? 1.0 : 0.3
-                    onTriggered: body.nav.pageScreenshots(1)
+                    opacity: body.nav.captures.screenshotPage < body.nav.captures.screenshotPageCount - 1 ? 1.0 : 0.3
+                    onTriggered: body.nav.captures.pageScreenshots(1)
                 }
                 QuickButton {
                     anchors.verticalCenter: parent.verticalCenter
@@ -117,7 +117,7 @@ Item {
         Text {
             width: parent.width
             height: 200
-            visible: body.nav.screenshotFiles.length === 0
+            visible: body.nav.captures.screenshotFiles.length === 0
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: "~/Pictures/Screenshots/screenshot-*.png"
@@ -133,19 +133,19 @@ Item {
             rowSpacing: 6
             columnSpacing: 6
             width: parent.width
-            visible: body.nav.screenshotFiles.length > 0
+            visible: body.nav.captures.screenshotFiles.length > 0
 
             Repeater {
                 // A full page of slots regardless of fill, so the grid keeps
                 // its shape on a partial last page.
-                model: body.nav.screenshotsPerPage
+                model: body.nav.captures.screenshotsPerPage
                 delegate: Item {
                     id: shotCell
                     required property int index
-                    readonly property var entry: body.nav.visibleScreenshots[index] || null
+                    readonly property var entry: body.nav.captures.visibleScreenshots[index] || null
                     readonly property bool filled: entry !== null
-                    readonly property bool isSelected: filled && body.nav.selectedScreenshot === index
-                    readonly property bool justCopied: filled && body.nav.copiedPath === entry.path
+                    readonly property bool isSelected: filled && body.nav.captures.selectedScreenshot === index
+                    readonly property bool justCopied: filled && body.nav.captures.copiedPath === entry.path
 
                     width: (col.width - 18) / 4
                     height: width * 9 / 16
@@ -222,11 +222,11 @@ Item {
                         enabled: shotCell.filled
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onEntered: body.nav.selectedScreenshot = shotCell.index
+                        onEntered: body.nav.captures.selectedScreenshot = shotCell.index
                         onClicked: (e) => {
-                            body.nav.selectedScreenshot = shotCell.index;
+                            body.nav.captures.selectedScreenshot = shotCell.index;
                             if (e.button === Qt.RightButton)
-                                body.nav.copyScreenshotToClipboard(shotCell.entry.path);
+                                body.nav.captures.copyScreenshotToClipboard(shotCell.entry.path);
                             else
                                 body.openEntry(shotCell.entry);
                         }
@@ -239,25 +239,25 @@ Item {
             width: parent.width
             height: 1
             color: body.root.sep
-            visible: body.nav.selectedScreenshotEntry !== null
+            visible: body.nav.captures.selectedScreenshotEntry !== null
         }
 
         Item {
             width: parent.width
             height: 22
-            visible: body.nav.selectedScreenshotEntry !== null
+            visible: body.nav.captures.selectedScreenshotEntry !== null
 
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: body.nav.selectedScreenshotEntry ? body.nav.selectedScreenshotEntry.label : ""
+                text: body.nav.captures.selectedScreenshotEntry ? body.nav.captures.selectedScreenshotEntry.label : ""
                 color: body.root.ink
                 font.family: body.root.mono
                 font.pixelSize: 11
                 font.letterSpacing: 2
             }
             Text {
-                readonly property bool copied: body.nav.copiedPath !== ""
+                readonly property bool copied: body.nav.captures.copiedPath !== ""
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: copied ? "COPIED TO CLIPBOARD" : "RIGHT-CLICK OR C TO COPY"

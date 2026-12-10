@@ -23,9 +23,9 @@ Item {
     implicitHeight: col.implicitHeight + 8
 
     function reset() {
-        body.nav.videoPage = 0;
-        body.nav.selectedVideo = 0;
-        body.nav.refreshVideos();
+        body.nav.captures.videoPage = 0;
+        body.nav.captures.selectedVideo = 0;
+        body.nav.captures.refreshVideos();
     }
     Component.onCompleted: if (body.embedded) { body.nav.videosEmbedded = true; body.reset(); }
     Component.onDestruction: if (body.embedded && body.nav) body.nav.videosEmbedded = false
@@ -43,23 +43,23 @@ Item {
     function kbdHandle(event) {
         const r = body.nav;
         const k = event.key;
-        if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_Tab) r.moveVideoSelection(1);
-        else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Backtab) r.moveVideoSelection(-1);
-        else if (k === Qt.Key_Down || k === Qt.Key_J) r.moveVideoRow(1);
-        else if (k === Qt.Key_Up || k === Qt.Key_K) r.moveVideoRow(-1);
-        else if (k === Qt.Key_N || k === Qt.Key_PageDown) r.pageVideos(1);
-        else if (k === Qt.Key_P || k === Qt.Key_PageUp) r.pageVideos(-1);
+        if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_Tab) r.captures.moveVideoSelection(1);
+        else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Backtab) r.captures.moveVideoSelection(-1);
+        else if (k === Qt.Key_Down || k === Qt.Key_J) r.captures.moveVideoRow(1);
+        else if (k === Qt.Key_Up || k === Qt.Key_K) r.captures.moveVideoRow(-1);
+        else if (k === Qt.Key_N || k === Qt.Key_PageDown) r.captures.pageVideos(1);
+        else if (k === Qt.Key_P || k === Qt.Key_PageUp) r.captures.pageVideos(-1);
         else if (k === Qt.Key_O || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
-            body.openEntry(r.selectedVideoEntry);
+            body.openEntry(r.captures.selectedVideoEntry);
         else if (k === Qt.Key_C) {
-            const e = r.selectedVideoEntry;
+            const e = r.captures.selectedVideoEntry;
             if (e) {
-                if (event.modifiers & Qt.ShiftModifier) r.copyVideoBytes(e.path);
-                else r.copyVideoUri(e.path);
+                if (event.modifiers & Qt.ShiftModifier) r.captures.copyVideoBytes(e.path);
+                else r.captures.copyVideoUri(e.path);
             }
         }
         else if (k === Qt.Key_F) body.openFolder();
-        else if (k === Qt.Key_R) r.refreshVideos();
+        else if (k === Qt.Key_R) r.captures.refreshVideos();
         else return false;
         return true;
     }
@@ -78,9 +78,9 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: body.nav.videoFiles.length === 0 ? "NO RECENT VIDEOS"
-                      : "PAGE " + (body.nav.videoPage + 1) + " / " + body.nav.videoPageCount
-                        + "  ·  " + body.nav.videoFiles.length + " TOTAL"
+                text: body.nav.captures.videoFiles.length === 0 ? "NO RECENT VIDEOS"
+                      : "PAGE " + (body.nav.captures.videoPage + 1) + " / " + body.nav.captures.videoPageCount
+                        + "  ·  " + body.nav.captures.videoFiles.length + " TOTAL"
                 color: body.root.inkDeep
                 font.family: body.root.mono
                 font.pixelSize: 10
@@ -94,8 +94,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     root: body.root
                     text: "‹"
-                    opacity: body.nav.videoPage > 0 ? 1.0 : 0.3
-                    onTriggered: body.nav.pageVideos(-1)
+                    opacity: body.nav.captures.videoPage > 0 ? 1.0 : 0.3
+                    onTriggered: body.nav.captures.pageVideos(-1)
                 }
                 CalendarChevron {
                     anchors.verticalCenter: parent.verticalCenter
@@ -103,14 +103,14 @@ Item {
                     text: body.nav.icoRefresh
                     restColor: body.root.inkDeep
                     font.pixelSize: 18
-                    onTriggered: body.nav.refreshVideos()
+                    onTriggered: body.nav.captures.refreshVideos()
                 }
                 CalendarChevron {
                     anchors.verticalCenter: parent.verticalCenter
                     root: body.root
                     text: "›"
-                    opacity: body.nav.videoPage < body.nav.videoPageCount - 1 ? 1.0 : 0.3
-                    onTriggered: body.nav.pageVideos(1)
+                    opacity: body.nav.captures.videoPage < body.nav.captures.videoPageCount - 1 ? 1.0 : 0.3
+                    onTriggered: body.nav.captures.pageVideos(1)
                 }
                 QuickButton {
                     anchors.verticalCenter: parent.verticalCenter
@@ -124,7 +124,7 @@ Item {
         Text {
             width: parent.width
             height: 200
-            visible: body.nav.videoFiles.length === 0
+            visible: body.nav.captures.videoFiles.length === 0
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             text: "~/Videos/*.mp4 · mkv · webm · mov · avi · m4v"
@@ -140,17 +140,17 @@ Item {
             rowSpacing: 6
             columnSpacing: 6
             width: parent.width
-            visible: body.nav.videoFiles.length > 0
+            visible: body.nav.captures.videoFiles.length > 0
 
             Repeater {
-                model: body.nav.videosPerPage
+                model: body.nav.captures.videosPerPage
                 delegate: Item {
                     id: vidCell
                     required property int index
-                    readonly property var entry: body.nav.visibleVideos[index] || null
+                    readonly property var entry: body.nav.captures.visibleVideos[index] || null
                     readonly property bool filled: entry !== null
-                    readonly property bool isSelected: filled && body.nav.selectedVideo === index
-                    readonly property bool justCopied: filled && body.nav.copiedVideo === entry.path
+                    readonly property bool isSelected: filled && body.nav.captures.selectedVideo === index
+                    readonly property bool justCopied: filled && body.nav.captures.copiedVideo === entry.path
 
                     width: (col.width - 18) / 4
                     height: width * 9 / 16
@@ -206,7 +206,7 @@ Item {
                         Text {
                             id: durLabel
                             anchors.centerIn: parent
-                            text: vidCell.filled ? body.nav.formatVideoDuration(vidCell.entry.duration) : ""
+                            text: vidCell.filled ? body.nav.captures.formatVideoDuration(vidCell.entry.duration) : ""
                             color: body.root.ink
                             font.family: body.root.mono
                             font.pixelSize: 9
@@ -242,7 +242,7 @@ Item {
                         }
                         Text {
                             anchors.centerIn: parent
-                            text: body.nav.copiedVideoMode === "bytes" ? "BYTES COPIED" : "FILE COPIED"
+                            text: body.nav.captures.copiedVideoMode === "bytes" ? "BYTES COPIED" : "FILE COPIED"
                             color: body.root.ink
                             style: Text.Outline
                             styleColor: body.root.paper
@@ -264,7 +264,7 @@ Item {
                         property point pressPos: Qt.point(0, 0)
                         property bool dragInitiated: false
 
-                        onEntered: body.nav.selectedVideo = vidCell.index
+                        onEntered: body.nav.captures.selectedVideo = vidCell.index
                         onPressed: (e) => {
                             pressPos = Qt.point(e.x, e.y);
                             dragInitiated = false;
@@ -276,7 +276,7 @@ Item {
                             const dy = e.y - pressPos.y;
                             if (dx * dx + dy * dy < 81) return;  // 9 px threshold
                             dragInitiated = true;
-                            body.nav.selectedVideo = vidCell.index;
+                            body.nav.captures.selectedVideo = vidCell.index;
                             // Layer-shell surfaces cannot be Wayland DnD
                             // sources, so hand off to dragon-drop: a small
                             // window holding the file that can be dragged
@@ -287,9 +287,9 @@ Item {
                         }
                         onClicked: (e) => {
                             if (dragInitiated) return;
-                            body.nav.selectedVideo = vidCell.index;
-                            if (e.button === Qt.RightButton) body.nav.copyVideoUri(vidCell.entry.path);
-                            else if (e.button === Qt.MiddleButton) body.nav.copyVideoBytes(vidCell.entry.path);
+                            body.nav.captures.selectedVideo = vidCell.index;
+                            if (e.button === Qt.RightButton) body.nav.captures.copyVideoUri(vidCell.entry.path);
+                            else if (e.button === Qt.MiddleButton) body.nav.captures.copyVideoBytes(vidCell.entry.path);
                             else body.openEntry(vidCell.entry);
                         }
                     }
@@ -301,13 +301,13 @@ Item {
             width: parent.width
             height: 1
             color: body.root.sep
-            visible: body.nav.selectedVideoEntry !== null
+            visible: body.nav.captures.selectedVideoEntry !== null
         }
 
         Item {
             width: parent.width
             height: 22
-            visible: body.nav.selectedVideoEntry !== null
+            visible: body.nav.captures.selectedVideoEntry !== null
 
             Text {
                 anchors.left: parent.left
@@ -315,7 +315,7 @@ Item {
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideMiddle
-                text: body.nav.selectedVideoEntry ? body.nav.selectedVideoEntry.label : ""
+                text: body.nav.captures.selectedVideoEntry ? body.nav.captures.selectedVideoEntry.label : ""
                 color: body.root.ink
                 font.family: body.root.mono
                 font.pixelSize: 11
@@ -323,18 +323,18 @@ Item {
             }
             Text {
                 id: vidInfo
-                readonly property bool copied: body.nav.copiedVideo !== ""
+                readonly property bool copied: body.nav.captures.copiedVideo !== ""
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: {
                     if (copied)
-                        return body.nav.copiedVideoMode === "bytes" ? "VIDEO BYTES ON CLIPBOARD" : "FILE ON CLIPBOARD";
-                    const e = body.nav.selectedVideoEntry;
+                        return body.nav.captures.copiedVideoMode === "bytes" ? "VIDEO BYTES ON CLIPBOARD" : "FILE ON CLIPBOARD";
+                    const e = body.nav.captures.selectedVideoEntry;
                     if (!e) return "";
                     const bits = [];
-                    const d = body.nav.formatVideoDuration(e.duration); if (d) bits.push(d);
-                    const s = body.nav.formatVideoSize(e.size);         if (s) bits.push(s);
-                    const t = body.nav.formatVideoMtime(e.mtime);       if (t) bits.push(t);
+                    const d = body.nav.captures.formatVideoDuration(e.duration); if (d) bits.push(d);
+                    const s = body.nav.captures.formatVideoSize(e.size);         if (s) bits.push(s);
+                    const t = body.nav.captures.formatVideoMtime(e.mtime);       if (t) bits.push(t);
                     return bits.join("  ·  ");
                 }
                 color: copied ? body.root.seal : body.root.inkDeep

@@ -64,10 +64,12 @@ Item {
                 text: {
                     if (!body.nav) return "";
                     const src = body.nav.weatherLocation === "" ? "AUTO" : "MANUAL";
-                    if (body.nav.weatherUnavailable) return src + "  ·  UNAVAILABLE";
-                    if (!body.nav.weatherLoaded) return src + "  ·  FETCHING…";
+                    if (!body.nav.weatherLoaded)
+                        return src + "  ·  " + (body.nav.weatherUnavailable ? "UNAVAILABLE" : "FETCHING…");
+                    // A cached or older forecast stays visible, labelled.
                     return body.nav.weatherPlace.toUpperCase()
-                           + "  ·  " + src + "  ·  " + body.nav.weatherUpdatedAt;
+                           + "  ·  " + (body.nav.weatherUnavailable ? "OFFLINE" : src)
+                           + "  ·  " + body.nav.weatherUpdatedAt;
                 }
                 color: placeMouse.containsMouse || body.kbdIndex === 1
                        ? body.root.seal : body.root.inkDeep

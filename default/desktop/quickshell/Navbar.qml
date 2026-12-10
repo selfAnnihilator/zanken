@@ -1542,8 +1542,11 @@ Item {
         path: root.weatherLocationPath
         watchChanges: true
         onFileChanged: reload()
+        // No location file = auto-geo; still show the cached forecast.
+        onLoadFailed: root.loadWeatherCache()
         onLoaded: {
             root.weatherLocation = weatherLocFile.text().trim();
+            root.loadWeatherCache();
             // false→true edge so an in-flight probe doesn't swallow the
             // new URL on a runtime location edit.
             if (!root.modules.weather) return;
@@ -1585,15 +1588,41 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 const txt = this.text.trim();
-                if (!txt.startsWith("OK|")) {
+                const now = Date.now();
+                if (root.applyWeather(txt, now)) {
+                    // Keep it for the next start, tagged with time and place.
+                    weatherCache.setText(now + "\t" + root.weatherUrl + "\t" + txt);
+                } else {
+                    // Offline: whatever is shown (maybe from the cache) stays,
+                    // marked unavailable so the card can say so.
                     root.weatherUnavailable = true;
-                    return;
                 }
+            }
+        }
+    }
+
+    // Last good forecast, replayed at start so the card is never empty
+    // while wttr.in is slow or unreachable. Ignored if the place changed.
+    FileView {
+        id: weatherCache
+        path: StandardPaths.writableLocation(StandardPaths.CacheLocation) + "/weather.txt"
+        blockLoading: true
+    }
+    function loadWeatherCache() {
+        if (root.weatherLoaded) return;
+        const parts = (weatherCache.text() || "").split("\t");
+        if (parts.length < 3 || parts[1] !== root.weatherUrl) return;
+        root.applyWeather(parts.slice(2).join("\t"), parseInt(parts[0]) || 0);
+    }
+
+    // When the shown forecast was fetched (ms); 0 = never.
+    property real weatherFetchedAt: 0
+    // Parses one `OK|…` probe line into the weather properties. Returns
+    // false (changing nothing) for anything else.
+    function applyWeather(txt, fetchedAt) {
+                if (!txt.startsWith("OK|")) return false;
                 const p = txt.substring(3).split("|");
-                if (p.length < 21) {
-                    root.weatherUnavailable = true;
-                    return;
-                }
+                if (p.length < 21) return false;
                 root.weatherPlace    = p[0];
                 root.weatherTempC    = parseFloat(p[1]);
                 root.weatherFeelsC   = parseFloat(p[2]);
@@ -1618,13 +1647,19 @@ Item {
                     });
                 }
                 root.weatherForecast = days;
-                const now = new Date();
-                root.weatherUpdatedAt = String(now.getHours()).padStart(2,"0")
-                                        + ":" + String(now.getMinutes()).padStart(2,"0");
+                root.weatherFetchedAt = fetchedAt;
+                root.weatherUpdatedAt = root.weatherAge(fetchedAt);
                 root.weatherLoaded = true;
                 root.weatherUnavailable = false;
-            }
-        }
+                return true;
+    }
+    // "08:42" for today, "9 DEC 08:42" for older fetches.
+    function weatherAge(ms) {
+        if (!ms) return "";
+        const d = new Date(ms);
+        const hm = Qt.formatTime(d, "hh:mm");
+        return d.toDateString() === new Date().toDateString()
+            ? hm : Qt.formatDate(d, "d MMM").toUpperCase() + " " + hm;
     }
 
     // Initial fetch is driven by weatherLocFile.onLoaded — this timer only

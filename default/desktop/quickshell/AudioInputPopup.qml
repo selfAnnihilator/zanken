@@ -94,7 +94,8 @@ CardWindow {
           anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
           checked: !audioInputPopup.inputMuted
           onColor: audioInputPopup.root.seal
-          offColor: Qt.rgba(0.3, 0.3, 0.3, 1)
+          offColor: Qt.rgba(audioInputPopup.root.ink.r, audioInputPopup.root.ink.g, audioInputPopup.root.ink.b, 0.22)
+          knobColor: audioInputPopup.root.ink
           onToggled: if (audioInputPopup.defaultSrcName) audioInputPopup.root.toggleSourceMute(audioInputPopup.defaultSrcName)
         }
 

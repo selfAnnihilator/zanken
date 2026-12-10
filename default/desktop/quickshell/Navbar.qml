@@ -1282,7 +1282,7 @@ Item {
     Process {
         id: displayProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "m=$(niri msg --json outputs 2>/dev/null"
             + " | jq -r '.[0] | [.name,(\"\\(.logical.width)x\\(.logical.height)\"),(.current_mode.refresh_rate / 1000 | tostring),(.logical.scale | tostring)] | join(\"|\")' 2>/dev/null);"
             + " b=$(brightnessctl get 2>/dev/null);"
@@ -1486,7 +1486,7 @@ Item {
     Process {
         id: weatherProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "URL=" + JSON.stringify(root.weatherUrl) + ";"
             + " j=$(curl -fsS --max-time 5 \"$URL\" 2>/dev/null);"
             + " if [ -z \"$j\" ]; then printf 'ERR'; exit 0; fi;"
@@ -1593,7 +1593,7 @@ Item {
     Process {
         id: tel
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "read _ a b c d _ < <(grep '^cpu ' /proc/stat); "
             + "sleep 0.15; "
             + "read _ e f g h _ < <(grep '^cpu ' /proc/stat); "
@@ -1643,34 +1643,60 @@ Item {
         }
     }
 
-    // ---------- Workspaces (2 Hz) ----------
+    // ---------- Workspaces (niri event stream) ----------
+    // niri sends the full workspace list when the stream opens and a message
+    // on every change, so the indicator follows instantly with no polling
+    // (this replaced a 2 Hz `niri msg | jq` shell-out).
+    property var _wsById: ({})
+    function _applyWorkspaces() {
+        const list = Object.values(root._wsById);
+        if (list.length === 0) return;
+        const focused = list.find(w => w.is_focused);
+        const next = focused ? focused.idx : 1;
+        // Set direction first; the Workspace delegates read it inside their
+        // onActiveChanged handlers, which fire as soon as activeWs changes.
+        if (next > root.activeWs) root.lastDirection = 1;
+        else if (next < root.activeWs) root.lastDirection = -1;
+        root.activeWs = next;
+        const have = [...new Set([...list.map(w => w.idx), 1])].sort((a, b) => a - b).slice(0, 9);
+        if (JSON.stringify(have) !== JSON.stringify(root.existingWs)) root.existingWs = have;
+    }
     Process {
-        id: wsProbe
-        running: false
-        command: ["bash", "-lc",
-            "ws=$(niri msg --json workspaces 2>/dev/null); "
-            + "act=$(printf '%s' \"$ws\" | jq -r '[.[] | select(.is_focused)] | .[0].idx // 1' 2>/dev/null || echo 1); "
-            + "ids=$(printf '%s' \"$ws\" | jq -r '[.[].idx] | join(\",\")' 2>/dev/null || echo 1); "
-            + "printf '%s|%s' \"${act:-1}\" \"${ids:-1}\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = this.text.split("|");
-                if (p.length === 2) {
-                    const next = parseInt(p[0]) || 1;
-                    // Set direction first; the Workspace delegates read it
-                    // inside their onActiveChanged handlers, which fire as
-                    // soon as we write activeWs below.
-                    if (next > root.activeWs) root.lastDirection = 1;
-                    else if (next < root.activeWs) root.lastDirection = -1;
-                    root.activeWs = next;
-                    const have = p[1].split(",").map(s => parseInt(s)).filter(n => !isNaN(n));
-                    root.existingWs = [...new Set([...have, 1])].sort((a,b) => a-b).slice(0, 9);
+        id: wsEvents
+        running: true
+        command: ["niri", "msg", "--json", "event-stream"]
+        stdout: SplitParser {
+            onRead: line => {
+                let ev;
+                try { ev = JSON.parse(line); } catch (e) { return; }
+                if (ev.WorkspacesChanged) {
+                    const byId = {};
+                    for (const w of ev.WorkspacesChanged.workspaces) byId[w.id] = w;
+                    root._wsById = byId;
+                } else if (ev.WorkspaceActivated) {
+                    const act = ev.WorkspaceActivated;
+                    const byId = root._wsById;
+                    const target = byId[act.id];
+                    if (!target) return;
+                    for (const id in byId) {
+                        const w = byId[id];
+                        if (w.output === target.output) w.is_active = (w.id === act.id);
+                        if (act.focused) w.is_focused = (w.id === act.id);
+                    }
+                } else {
+                    return;
                 }
+                root._applyWorkspaces();
             }
         }
+        // niri restarting (or a broken pipe) ends the stream; reconnect.
+        onExited: wsReconnect.restart()
     }
-    Timer { interval: 500; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: { wsProbe.running = false; wsProbe.running = true; } }
+    Timer {
+        id: wsReconnect
+        interval: 1000
+        onTriggered: { wsEvents.running = false; wsEvents.running = true; }
+    }
 
     // Optional VPN proof provider shared with the local controls app.
     property alias vpnStatus: vpnStatusProvider
@@ -1680,7 +1706,7 @@ Item {
     Process {
         id: netProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "type=none; "
             + "if ip -o addr show | grep -qE '^[0-9]+: (en|eth)[^ ]*.*inet '; then type=eth; fi; "
             + "if [ \"$type\" = none ]; then "
@@ -1716,7 +1742,10 @@ Item {
             }
         }
     }
-    Timer { interval: 3000; running: root.modules.network; repeat: true; triggeredOnStart: true
+    // Connects, disconnects and roaming arrive as `nmcli monitor` events
+    // (wifiEventTimer below re-runs this probe), so the timer only has to
+    // keep the signal-strength bars fresh.
+    Timer { interval: 10000; running: root.modules.network; repeat: true; triggeredOnStart: true
         onTriggered: { netProbe.running = false; netProbe.running = true; } }
 
     // ---------- Network burst detection ----------
@@ -1788,7 +1817,7 @@ Item {
     Process {
         id: btProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "p=$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2; exit}');"
             + " if [ \"$p\" = 'yes' ]; then echo on; else echo off; fi"]
         stdout: StdioCollector {
@@ -1814,7 +1843,7 @@ Item {
     Process {
         id: audioProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["sh", "-c",
             "v=$(pamixer --get-volume 2>/dev/null || echo 0); "
             + "m=$(pamixer --get-mute 2>/dev/null || echo false); "
             + "printf '%s|%s' \"$v\" \"$m\""]
@@ -1838,8 +1867,16 @@ Item {
             }
         }
     }
-    Timer { interval: 2000; running: root.modules.audio || root.modules.microphone; repeat: true; triggeredOnStart: true
+    // Volume and mute changes arrive through `pactl subscribe` below (sink
+    // and server events), so this is only a slow safety net in case the
+    // subscription is restarting.
+    Timer { interval: 30000; running: root.modules.audio || root.modules.microphone; repeat: true; triggeredOnStart: true
         onTriggered: { audioProbe.running = false; audioProbe.running = true; } }
+    Timer {
+        id: audioRefreshSoon
+        interval: 60
+        onTriggered: { audioProbe.running = false; audioProbe.running = true; }
+    }
 
     // ---------- Bluetooth device probe ----------
     // Walks every paired/known device through `bt-device --info` to pull
@@ -1849,7 +1886,7 @@ Item {
     Process {
         id: btDevicesProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "bluetoothctl devices 2>/dev/null | while IFS= read -r line; do"
             + "   mac=$(printf '%s' \"$line\" | awk '{print $2}');"
             + "   [ -z \"$mac\" ] && continue;"
@@ -1922,6 +1959,7 @@ Item {
         root.refreshWifiState();
         root.refreshWifiKnown();
         if (root.wifiVisible) root.refreshWifiDetails();
+        if (root.modules.network) { netProbe.running = false; netProbe.running = true; }
       }
     }
     Timer {
@@ -2083,7 +2121,7 @@ Item {
         // separately so we don't pick up Sources, Filters, or Video's
         // Sinks. Section header lines start with `├─` or `└─`; the Audio
         // section ends at the next top-level label (Video / Settings).
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "wpctl status 2>/dev/null | awk '"
             + "  /^Audio$/                                    {sec=\"audio\"; sub=\"\"; next}"
             + "  /^[A-Z][a-zA-Z]+$/                           {sec=\"\";      sub=\"\"; next}"
@@ -2126,7 +2164,7 @@ Item {
     Process {
         id: audioStreamsProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "pactl list sink-inputs 2>/dev/null | awk '"
             + "BEGIN{idx=0;name=\"\";vol=0;muted=0}"
             + "/^Sink Input #/{if(idx>0)printf \"%s\\t%s\\t%s\\t%s\\n\",idx,name,vol,muted;idx=substr($0,index($0,\"#\")+1)+0;name=\"\";vol=0;muted=0}"
@@ -2158,7 +2196,7 @@ Item {
     Process {
         id: audioInputSourcesProbe
         running: true
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "DEF=$(pactl info 2>/dev/null | awk '/Default Source:/{print $NF}');"
             + " pactl list sources 2>/dev/null | awk -v def=\"$DEF\" '"
             + "BEGIN{idx=0;sn=\"\";name=\"\";vol=0;muted=0;isdef=0;skip=0}"
@@ -2186,8 +2224,8 @@ Item {
         onTriggered: { audioInputSourcesProbe.running = false; audioInputSourcesProbe.running = true; }
     }
 
-    // Watches for external mic mute changes (e.g. XF86AudioMicMute keybind → wpctl).
-    // pactl subscribe emits "Event 'change' on source #N" on any source state change.
+    // Watches audio changes made anywhere (keybinds, pavucontrol, wpctl).
+    // pactl subscribe emits "Event 'change' on source|sink|server #N".
     Process {
         id: pactlSourceWatcher
         running: true
@@ -2198,6 +2236,10 @@ Item {
             onRead: function(line) {
                 if (line.indexOf("on source #") !== -1 || line.indexOf("on server #") !== -1)
                     audioInputSourcesRefreshTimer.restart();
+                // Output volume/mute, or the default output switching.
+                if ((line.indexOf("on sink #") !== -1 || line.indexOf("on server #") !== -1)
+                        && (root.modules.audio || root.modules.microphone))
+                    audioRefreshSoon.restart();
             }
         }
     }
@@ -2214,7 +2256,7 @@ Item {
     Process {
         id: audioInputStreamsProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "pactl list source-outputs 2>/dev/null | awk '"
             + "BEGIN{idx=0;name=\"\";vol=0;muted=0}"
             + "/^Source Output #/{if(idx>0)printf \"%s\\t%s\\t%s\\t%s\\n\",idx,name,vol,muted;idx=substr($0,index($0,\"#\")+1)+0;name=\"\";vol=0;muted=0}"
@@ -2286,7 +2328,7 @@ Item {
     Process {
         id: powerProfileProbe
         running: false
-        command: ["bash", "-lc",
+        command: ["bash", "-c",
             "cur=$(powerprofilesctl get 2>/dev/null); "
             + "if [ -z \"$cur\" ]; then echo '|'; exit 0; fi; "
             + "list=$(powerprofilesctl list 2>/dev/null | awk -F: '/^[ *]+[a-z-]+:/{gsub(/^[ *]+|:$/,\"\",$1); print $1}' | paste -sd,); "

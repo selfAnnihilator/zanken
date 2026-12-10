@@ -40,6 +40,24 @@ Item {
     };
   }
 
+  // "+ text" in the query: one row per project that appends the text to
+  // its note, the focused project first.
+  function noteRows(text) {
+    const sorted = projects.items.slice().sort((a, b) => (b.category === "Here") - (a.category === "Here"));
+    return sorted.map(p => ({
+      title: "Add to " + p.projectName + " note: " + text,
+      category: p.category === "Here" ? "This project" : "Note",
+      rawCategory: true,
+      icon: "󰏫",
+      iconColor: p.iconColor,
+      exec: "",
+      isProjectNote: true,
+      projectName: p.projectName,
+      noteText: text,
+      _t: "", _k: "", _c: ""
+    }));
+  }
+
   Process {
     id: probe
     command: ["zanken-project", "list", "--json"]

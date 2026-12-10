@@ -490,6 +490,13 @@ Item {
             root.close();
             return;
         }
+        if (item.isProjectNote) {
+            Quickshell.execDetached(["sh", "-c",
+                'out=$(zanken-project note "$1" "$2" 2>&1); notify-send -a Projects "Project" "$out"',
+                "sh", item.projectName, item.noteText]);
+            root.close();
+            return;
+        }
         if (item.isProjectSave) {
             Quickshell.execDetached(["sh", "-c",
                 'out=$(zanken-project save ${1:+"$1"} 2>&1); notify-send -a Projects "Project" "$out"',
@@ -581,6 +588,10 @@ Item {
         if (root.ghMode)   return root.ghItems;
         if (root.projectMode) {
             if (!projectsSrc.loaded) return [];
+            if (root.query.startsWith("+")) {
+                const text = root.query.slice(1).trim();
+                return text === "" ? [] : projectsSrc.noteRows(text);
+            }
             const qt = root.queryTokens;
             const hits = qt.length === 0 ? projectsSrc.items
                 : projectsSrc.items.filter(it => root.scoreItem(it, qt) > 0);
@@ -871,9 +882,18 @@ Item {
                     if (root.query.length > 0) root.query = root.query.slice(0, -1);
                     else root.goUp();
                     event.accepted = true;
+                } else if (e2.key === Qt.Key_E && (e2.modifiers & Qt.ControlModifier) && root.projectMode) {
+                    // Edit the selected project's note in the editor.
+                    const it = root.filteredItems[root.selectedIndex];
+                    if (it && it.isProject) {
+                        Quickshell.execDetached(["zanken-project", "note", it.projectName]);
+                        root.close();
+                    }
+                    event.accepted = true;
                 } else if (e2.key === Qt.Key_S && (e2.modifiers & Qt.ControlModifier)) {
                     const it = root.filteredItems[root.selectedIndex];
-                    if (it && !it.isCategory && !it.isZellijSession) bookmarks.toggleFavourite(it);
+                    if (it && !it.isCategory && !it.isZellijSession && !it.isProject
+                            && !it.isProjectSave && !it.isProjectNote) bookmarks.toggleFavourite(it);
                     event.accepted = true;
                 } else if (!root.quickMode && event.text && event.text.length === 1) {
                     const ch = event.text;
@@ -1007,7 +1027,7 @@ Item {
                             if (root.zellijMode)
                                 return "↑↓ / TAB  ·  ↵ OPEN  ·  ESC CLOSE";
                             if (root.projectMode)
-                                return "↑↓ / TAB  ·  ↵ OPEN  ·  TYPE A NAME TO SAVE  ·  ESC CLOSE";
+                                return "↵ OPEN  ·  ^E EDIT NOTE  ·  +TEXT ADD NOTE  ·  NAME SAVES  ·  ESC";
                             let verb = "RUN";
                             if (root.fileMode)       verb = "OPEN FILE";
                             else if (root.ghMode)    verb = "OPEN";
@@ -1423,7 +1443,7 @@ Item {
                             if (root.lockThemeMode) return "Type to filter lock screen themes…";
                             if (root.keybindMode)   return "Type to search keybindings…";
                             if (root.zellijMode) return "Type to search sessions…";
-                            if (root.projectMode) return "Type to search projects, or a name to save this workspace…";
+                            if (root.projectMode) return "Search projects  ·  a name saves this workspace  ·  +text adds a note…";
                             return "Type to search apps, themes, settings…";
                         }
                         color: root.query.length === 0 ? root.inkDeep : root.ink
@@ -1854,7 +1874,7 @@ Item {
                                     if (!it || !it.isProject) return "";
                                     const body = it.projectNote.replace(/^# .*\n*/, "").trim();
                                     return body !== "" ? body
-                                        : "No notes yet.\n\nWrite them in ~/.config/zanken/projects/" + it.projectName + ".md";
+                                        : "No notes yet.\n\nCtrl+E edits this note.\nType +text to add a line.";
                                 }
                                 color: root.ink
                                 font.family: root.mono
@@ -1963,6 +1983,7 @@ Item {
                             if (it.isZellijSession) return "↵ " + it.category;
                             if (it.isProject) return "↵ zanken project open " + it.projectName;
                             if (it.isProjectSave) return "↵ zanken project save " + it.projectName;
+                            if (it.isProjectNote) return "↵ zanken project note " + it.projectName + " …";
                             return "$ " + it.exec;
                         }
                         color: root.inkDeep

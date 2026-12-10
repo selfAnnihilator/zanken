@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # zanken:summary=Save, open and close projects: a named workspace with its Zellij session, accent and note
-# zanken:args=[list [--json]|save [name]|open <name>|close [name]|delete <name> [--force]]
-# zanken:examples=zanken project save kaze | zanken project open kaze | zanken project list
+# zanken:args=[list [--json]|save [name]|open <name>|close [name]|note [name] [text]|delete <name> [--force]]
+# zanken:examples=zanken project save kaze | zanken project open kaze | zanken project note kaze fix login bug | zanken project list
 #
 # A project is ~/.config/zanken/projects/<name>.toml (name, dir, zellij,
 # accent) plus <name>.md, a free-form note. "save" captures the focused
@@ -203,6 +203,27 @@ cmd_close() {
   echo "Closed project '$name' ($(wc -w <<<"$ids") windows); its Zellij session keeps running"
 }
 
+# note [name] [text...]: with text, append it as a "- " line; without,
+# open the note in the editor. The name defaults to the focused project.
+cmd_note() {
+  local name note
+  if [[ -n ${1:-} && -f $(project_file "$(clean_name "$1" 2>/dev/null || echo -)") ]]; then
+    name=$(clean_name "$1"); shift
+  else
+    name=$(focused_workspace | jq -r '.name // empty')
+    [[ -n $name && -f $(project_file "$name") ]] || die "not on a project; name one: zanken project note <name> [text]"
+  fi
+  note=$(note_file "$name")
+  [[ -f $note ]] || printf '# %s\n\n' "$name" >"$note"
+  if (( $# )); then
+    [[ -z $(tail -c1 "$note") ]] || echo >>"$note"
+    printf -- '- %s\n' "$*" >>"$note"
+    echo "Added to $name: $*"
+  else
+    exec zanken-launch-editor "$note"
+  fi
+}
+
 cmd_delete() {
   [[ -n ${1:-} ]] || usage
   local name note
@@ -242,6 +263,7 @@ case "${1:-list}" in
   save)   shift; cmd_save "$@" ;;
   open)   shift; cmd_open "$@" ;;
   close)  shift; cmd_close "$@" ;;
+  note)   shift; cmd_note "$@" ;;
   delete) shift; cmd_delete "$@" ;;
   -h|--help|help) usage ;;
   *) usage ;;

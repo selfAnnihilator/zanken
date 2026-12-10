@@ -8,6 +8,9 @@ Item {
     id: body
     required property var root
     required property var nav
+    // Animate the charge bar only while it is on screen: a hidden popup
+    // animating still keeps Quickshell rendering frames.
+    property bool animate: true
     width: parent ? parent.width : 0
 
     signal close()
@@ -79,8 +82,8 @@ Item {
                            : (body.nav && body.nav.batVal <= 20
                               ? body.root.indigo
                               : body.root.ink)
-                    Behavior on width { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
-                    Behavior on color { ColorAnimation  { duration: 180 } }
+                    Behavior on width { enabled: body.animate; NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+                    Behavior on color { enabled: body.animate; ColorAnimation  { duration: 180 } }
                 }
             }
         }

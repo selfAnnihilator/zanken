@@ -1590,56 +1590,81 @@ Item {
     }
 
     // ---------- Telemetry (1 Hz) ----------
+    // Read straight from /proc and sysfs. This replaced a shell pipeline that
+    // started ~15 processes every second (bash, grep, sleep, awk, cat, df,
+    // date…). CPU % keeps the old formula — busy (user+nice+system) over
+    // busy+idle — but measured across the whole second since the previous
+    // tick instead of a 150 ms sample.
+    property string batDir: ""
+    property var _cpuPrev: null
+    readonly property var _months: ["JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                                    "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+    FileView { id: procStat; path: "/proc/stat"; blockLoading: true }
+    FileView { id: procMem;  path: "/proc/meminfo"; blockLoading: true }
+    FileView { id: batCapacity; path: root.batDir ? root.batDir + "/capacity" : ""; blockLoading: true; printErrors: false }
+    FileView { id: batStatusFile; path: root.batDir ? root.batDir + "/status" : ""; blockLoading: true; printErrors: false }
+    FileView { id: batPowerFile; path: root.batDir ? root.batDir + "/power_now" : ""; blockLoading: true; printErrors: false }
+
+    function _pad2(n) { return n < 10 ? "0" + n : "" + n; }
+    function readTelemetry() {
+        procStat.reload();
+        const f = ((procStat.text() || "").split("\n")[0] || "").trim().split(/\s+/).slice(1).map(Number);
+        if (f.length >= 4) {
+            const busy = f[0] + f[1] + f[2];
+            const total = busy + f[3];
+            const prev = root._cpuPrev;
+            if (prev) {
+                const dt = total - prev.total;
+                root.cpuVal = dt > 0 ? Math.floor((busy - prev.busy) * 100 / dt) : 0;
+            }
+            root._cpuPrev = { busy: busy, total: total };
+        }
+
+        procMem.reload();
+        const mem = procMem.text() || "";
+        const mt = /MemTotal:\s+(\d+)/.exec(mem), ma = /MemAvailable:\s+(\d+)/.exec(mem);
+        if (mt && ma) root.memVal = Math.floor((mt[1] - ma[1]) * 100 / mt[1]);
+
+        if (root.batDir) {
+            batCapacity.reload(); batStatusFile.reload(); batPowerFile.reload();
+            root.batVal = parseInt(batCapacity.text()) || 0;
+            root.batState = (batStatusFile.text() || "").trim() || "Unknown";
+            // Some kernels prefix '-' on discharge; the sign comes from batState.
+            root.batPower = Math.abs(parseInt(batPowerFile.text()) || 0) / 1e6;
+        }
+
+        const d = new Date();
+        root.hh = root._pad2(d.getHours());
+        root.mm = root._pad2(d.getMinutes());
+        root.dd = root._pad2(d.getDate());
+        root.mon = root._months[d.getMonth()];
+    }
+    Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: root.readTelemetry() }
+
+    // Disk use changes slowly; once a minute is plenty.
     Process {
-        id: tel
-        running: false
-        command: ["bash", "-c",
-            "read _ a b c d _ < <(grep '^cpu ' /proc/stat); "
-            + "sleep 0.15; "
-            + "read _ e f g h _ < <(grep '^cpu ' /proc/stat); "
-            + "du=$(( (e+f+g) - (a+b+c) )); dt=$(( (e+f+g+h) - (a+b+c+d) )); "
-            + "cpu=$(( dt>0 ? du*100/dt : 0 )); "
-            + "mem=$(awk '/MemTotal/{t=$2}/MemAvailable/{m=$2}END{printf \"%d\",(t-m)*100/t}' /proc/meminfo); "
-            + "bat=0; bst=Unknown; pwr=0; "
-            + "if [ -d /sys/class/power_supply/BAT0 ]; then "
-            + "  bat=$(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null || echo 0); "
-            + "  bst=$(cat /sys/class/power_supply/BAT0/status 2>/dev/null || echo Unknown); "
-            + "  pwr=$(cat /sys/class/power_supply/BAT0/power_now 2>/dev/null || echo 0); "
-            + "elif [ -d /sys/class/power_supply/BAT1 ]; then "
-            + "  bat=$(cat /sys/class/power_supply/BAT1/capacity 2>/dev/null || echo 0); "
-            + "  bst=$(cat /sys/class/power_supply/BAT1/status 2>/dev/null || echo Unknown); "
-            + "  pwr=$(cat /sys/class/power_supply/BAT1/power_now 2>/dev/null || echo 0); "
-            + "fi; "
-            + "pwr=${pwr#-}; "  // some kernels prefix '-' on discharge; magnitude is enough, sign comes from $bst
-            + "disk=$(df / 2>/dev/null | awk 'NR==2{gsub(/%/,\"\"); print $5}'); "
-            + "printf '%d|%d|%d|%s|%s|%s|%s|%s|%d|%d' "
-            + "  \"$cpu\" \"$mem\" \"$bat\" \"$bst\" "
-            + "  \"$(date +%H)\" \"$(date +%M)\" \"$(date +%d)\" \"$(date +%b | tr a-z A-Z)\" \"$pwr\" \"$disk\""]
+        id: diskProbe
+        command: ["df", "--output=pcent", "/"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const p = this.text.split("|");
-                if (p.length >= 9) {
-                    root.cpuVal = parseInt(p[0]) || 0;
-                    root.memVal = parseInt(p[1]) || 0;
-                    root.batVal = parseInt(p[2]) || 0;
-                    root.batState = p[3] || "Unknown";
-                    root.hh = p[4]; root.mm = p[5];
-                    root.dd = p[6]; root.mon = p[7];
-                    root.batPower = (parseInt(p[8]) || 0) / 1e6;
-                    if (p.length >= 10) root.diskVal = parseInt(p[9]) || 0;
-                }
+                const m = /(\d+)%/.exec(this.text);
+                if (m) root.diskVal = parseInt(m[1]);
             }
         }
     }
-    Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: { tel.running = false; tel.running = true; } }
+    Timer { interval: 60000; running: true; repeat: true; triggeredOnStart: true
+        onTriggered: { diskProbe.running = false; diskProbe.running = true; } }
 
+    // Which battery (if any) the kernel exposes; laptops differ (BAT0/BAT1).
     Process {
         running: true
-        command: ["bash", "-c",
-            "[ -d /sys/class/power_supply/BAT0 ] || [ -d /sys/class/power_supply/BAT1 ] && echo 1 || echo 0"]
+        command: ["sh", "-c", "for b in BAT0 BAT1; do [ -d /sys/class/power_supply/$b ] && { echo /sys/class/power_supply/$b; exit; }; done"]
         stdout: StdioCollector {
-            onStreamFinished: root.hasBattery = this.text.trim() === "1"
+            onStreamFinished: {
+                root.batDir = this.text.trim();
+                root.hasBattery = root.batDir.length > 0;
+            }
         }
     }
 

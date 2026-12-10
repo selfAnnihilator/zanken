@@ -393,15 +393,10 @@ PanelWindow {
                 glyph: bar.root.icoCoffee
                 tooltip: bar.root.idleInhibit ? "Idle inhibitor: ON" : "Idle inhibitor: OFF"
                 color: bar.root.idleInhibit ? bar.root.seal : bar.root.ink
+                // The accent colour marks "on". It used to pulse forever as
+                // well, which kept the bar redrawing ~95 times a second for
+                // as long as the inhibitor was on.
                 onActivated: bar.root.toggleIdleInhibit()
-
-                SequentialAnimation {
-                    running: bar.root.idleInhibit
-                    loops: Animation.Infinite
-                    NumberAnimation { target: coffeeMod; property: "opacity"; to: 0.25; duration: 1800; easing.type: Easing.InOutSine }
-                    NumberAnimation { target: coffeeMod; property: "opacity"; to: 1.0;  duration: 1800; easing.type: Easing.InOutSine }
-                    onStopped: coffeeMod.opacity = 1.0
-                }
             }
 
             Module {

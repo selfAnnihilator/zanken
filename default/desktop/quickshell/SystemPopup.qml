@@ -123,7 +123,7 @@ CardWindow {
                 Item {
                     x: 16; width: parent.parent.width - 32; height: 4
                     Rectangle { anchors.fill: parent; radius: 2; color: Qt.rgba(sysPopup.root.ink.r, sysPopup.root.ink.g, sysPopup.root.ink.b, 0.10) }
-                    Rectangle { width: Math.max(4, parent.width * Math.min(sysPopup.root.cpuVal, 100) / 100); height: parent.height; radius: 2; color: sysPopup.root.seal; Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } } }
+                    Rectangle { width: Math.max(4, parent.width * Math.min(sysPopup.root.cpuVal, 100) / 100); height: parent.height; radius: 2; color: sysPopup.root.seal; Behavior on width { enabled: sysPopup.revealed; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } } }
                 }
             }
 
@@ -139,7 +139,7 @@ CardWindow {
                 Item {
                     x: 16; width: parent.parent.width - 32; height: 4
                     Rectangle { anchors.fill: parent; radius: 2; color: Qt.rgba(sysPopup.root.ink.r, sysPopup.root.ink.g, sysPopup.root.ink.b, 0.10) }
-                    Rectangle { width: Math.max(4, parent.width * Math.min(sysPopup.root.memVal, 100) / 100); height: parent.height; radius: 2; color: sysPopup.root.seal; Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } } }
+                    Rectangle { width: Math.max(4, parent.width * Math.min(sysPopup.root.memVal, 100) / 100); height: parent.height; radius: 2; color: sysPopup.root.seal; Behavior on width { enabled: sysPopup.revealed; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } } }
                 }
             }
 
@@ -155,7 +155,7 @@ CardWindow {
                 Item {
                     x: 16; width: parent.parent.width - 32; height: 4
                     Rectangle { anchors.fill: parent; radius: 2; color: Qt.rgba(sysPopup.root.ink.r, sysPopup.root.ink.g, sysPopup.root.ink.b, 0.10) }
-                    Rectangle { width: Math.max(4, parent.width * Math.min(sysPopup.root.diskVal, 100) / 100); height: parent.height; radius: 2; color: sysPopup.root.seal; Behavior on width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } } }
+                    Rectangle { width: Math.max(4, parent.width * Math.min(sysPopup.root.diskVal, 100) / 100); height: parent.height; radius: 2; color: sysPopup.root.seal; Behavior on width { enabled: sysPopup.revealed; NumberAnimation { duration: 300; easing.type: Easing.OutCubic } } }
                 }
             }
         }

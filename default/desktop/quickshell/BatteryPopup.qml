@@ -42,5 +42,6 @@ CardWindow {
         width: parent.width
         root: battPopup.root
         nav:  battPopup.root
+        animate: battPopup.revealed
     }
 }

@@ -3,6 +3,7 @@ import QtCore
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
+import Quickshell.Bluetooth
 import Quickshell.Services.Mpris
 import Quickshell.Services.Notifications
 import Quickshell.Services.SystemTray
@@ -1965,34 +1966,33 @@ Item {
     Timer { interval: 2500; running: true; repeat: false
         onTriggered: root.burstArmed = true }
 
-    Process {
-        id: netBurstProbe
-        running: false
-        // $2 is rx_bytes, $10 is tx_bytes per /proc/net/dev's column layout.
-        // Skip loopback so localhost chatter doesn't count as "network".
-        // Direct argv (no shell) — saves the per-poll login-shell startup.
-        command: ["awk", "NR>2 && $1!~/^lo:/ {s+=$2+$10} END {print s+0}",
-                  "/proc/net/dev"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const cur = parseFloat(this.text.trim());
-                if (isNaN(cur)) return;
-                if (root.netPrevBytes < 0) { root.netPrevBytes = cur; return; }
-                const delta = cur - root.netPrevBytes;
-                root.netPrevBytes = cur;
-                // ~1.5 MB in a 1s sample window. Low enough that an active
-                // download or stream paints the arc regularly, high enough
-                // that idle browser chatter doesn't.
-                if (root.burstArmed && delta > 1.5 * 1024 * 1024) {
-                    root.burstArmed = false;
-                    root.netBurst();
-                    burstCooldown.restart();
-                }
-            }
+    // Read in-process (this was an awk fork every second). Columns after
+    // "iface:" are rx_bytes ... (8 rx fields) then tx_bytes; loopback is
+    // skipped so localhost chatter doesn't count as "network".
+    FileView { id: procNetDev; path: "/proc/net/dev"; blockLoading: true }
+    function sampleNetBytes() {
+        procNetDev.reload();
+        let cur = 0;
+        for (const line of (procNetDev.text() || "").split("\n").slice(2)) {
+            const i = line.indexOf(":");
+            if (i < 0 || line.slice(0, i).trim() === "lo") continue;
+            const f = line.slice(i + 1).trim().split(/\s+/);
+            cur += (parseFloat(f[0]) || 0) + (parseFloat(f[8]) || 0);
+        }
+        if (root.netPrevBytes < 0) { root.netPrevBytes = cur; return; }
+        const delta = cur - root.netPrevBytes;
+        root.netPrevBytes = cur;
+        // ~1.5 MB in a 1s sample window. Low enough that an active
+        // download or stream paints the arc regularly, high enough
+        // that idle browser chatter doesn't.
+        if (root.burstArmed && delta > 1.5 * 1024 * 1024) {
+            root.burstArmed = false;
+            root.netBurst();
+            burstCooldown.restart();
         }
     }
     Timer { interval: 1000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: { netBurstProbe.running = false; netBurstProbe.running = true; } }
+        onTriggered: root.sampleNetBytes() }
     Timer { id: burstCooldown; interval: 2000; repeat: false
         onTriggered: root.burstArmed = true }
 
@@ -2011,34 +2011,25 @@ Item {
     readonly property bool isIdle: idleMonitor.isIdle
 
     // ---------- Bluetooth status ----------
-    // bluez-tools path: bt-adapter --info for power state only — the
-    // per-device connected count is updated by btDevicesProbe which
-    // runs on-demand from the Quick panel. Keeping the 5s loop here
-    // single-shell-out avoids N+1 forks on machines with several
-    // paired devices.
-    Process {
-        id: btProbe
-        running: false
-        command: ["bash", "-c",
-            "p=$(bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2; exit}');"
-            + " if [ \"$p\" = 'yes' ]; then echo on; else echo off; fi"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const s = this.text.trim();
-                const powered = (s === "on");
-                if (root.btPowered !== powered) root.btPowered = powered;
-                if (!powered) {
-                    if (root.btIcon !== "󰂲") root.btIcon = "󰂲";
-                    if (root.btCount !== 0)  root.btCount = 0;
-                } else {
-                    const icon = root.btCount > 0 ? "󰂱" : root.icoBtOn;
-                    if (root.btIcon !== icon) root.btIcon = icon;
-                }
-            }
-        }
+    // Live from BlueZ over D-Bus (Quickshell.Bluetooth): power and the
+    // number of connected devices update the moment they change. This
+    // replaced a 5 s bash + bluetoothctl + awk poll, and the count now
+    // follows connections made outside the popup too. The popup's device
+    // list still comes from btDevicesProbe, on demand.
+    readonly property string _btLive: {
+        const a = Bluetooth.defaultAdapter;
+        if (!a || !a.enabled) return "off";
+        return "on:" + Bluetooth.devices.values.filter(d => d.connected).length;
     }
-    Timer { interval: 5000; running: root.modules.bluetooth; repeat: true; triggeredOnStart: true
-        onTriggered: { btProbe.running = false; btProbe.running = true; } }
+    on_BtLiveChanged: root._syncBluetooth()
+    function _syncBluetooth() {
+        const powered = root._btLive !== "off";
+        const count = powered ? parseInt(root._btLive.slice(3)) : 0;
+        if (root.btPowered !== powered) root.btPowered = powered;
+        if (root.btCount !== count) root.btCount = count;
+        const icon = !powered ? "󰂲" : count > 0 ? "󰂱" : root.icoBtOn;
+        if (root.btIcon !== icon) root.btIcon = icon;
+    }
 
     // ---------- Audio status ----------
     // Icon ramps with volume: muted → icoMute, 0 → off, <50 → low, ≥50 → high.
@@ -2549,6 +2540,7 @@ Item {
         }
     }
     Component.onCompleted: {
+        root._syncBluetooth();
         sysProbe.running = true;
         refreshPowerProfile();
         root.refreshWifiKnown();

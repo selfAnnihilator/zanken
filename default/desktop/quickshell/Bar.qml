@@ -421,11 +421,11 @@ PanelWindow {
                 id: bluetoothMod
                 visible: bar.root.modules.bluetooth
                 root: bar.root
-                glyph: bar.root.btIcon
+                glyph: bar.root.bluetooth.btIcon
                 tooltip: {
-                    if (!bar.root.btPowered) return "Bluetooth off";
-                    return bar.root.btCount > 0
-                        ? "Bluetooth · " + bar.root.btCount + " connected"
+                    if (!bar.root.bluetooth.btPowered) return "Bluetooth off";
+                    return bar.root.bluetooth.btCount > 0
+                        ? "Bluetooth · " + bar.root.bluetooth.btCount + " connected"
                         : "Bluetooth on";
                 }
                 Component.onCompleted: bar.root.bluetoothAnchorItem = bluetoothMod

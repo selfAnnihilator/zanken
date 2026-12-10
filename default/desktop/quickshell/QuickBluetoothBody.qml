@@ -17,11 +17,11 @@ Item {
 
     implicitHeight: col.implicitHeight + 8
 
-    function refresh() { if (body.nav) body.nav.refreshBluetooth(); }
+    function refresh() { if (body.nav) body.nav.bluetooth.refreshBluetooth(); }
     Component.onCompleted: body.refresh()
 
-    readonly property bool powered: !!(body.nav && body.nav.btPowered)
-    readonly property bool scanning: !!(body.nav && body.nav.btScanning)
+    readonly property bool powered: !!(body.nav && body.nav.bluetooth.btPowered)
+    readonly property bool scanning: !!(body.nav && body.nav.bluetooth.btScanning)
 
     function _byName(devs) {
         return devs.slice().sort((a, b) =>
@@ -29,7 +29,7 @@ Item {
     }
     // A device sits in exactly one group, so a connected device is never
     // repeated under saved.
-    readonly property var _all: body.powered ? (body.nav.btDevices || []) : []
+    readonly property var _all: body.powered ? (body.nav.bluetooth.btDevices || []) : []
     readonly property var connectedDevs: _byName(_all.filter(d => d.connected)).slice(0, 6)
     readonly property var savedDevs: _byName(_all.filter(d => !d.connected && (d.paired || d.trusted))).slice(0, 6)
     readonly property var nearbyDevs: _byName(_all.filter(d => !d.connected && !d.paired && !d.trusted)).slice(0, 6)
@@ -50,20 +50,20 @@ Item {
     function _activateAt(i) {
         body.kbdIndex = i;
         if (!body.nav) return;
-        if (i === 0) { body.nav.btTogglePower(); return; }
-        if (i === 1) { if (body.powered) body.nav.btToggleScan(); return; }
+        if (i === 0) { body.nav.bluetooth.btTogglePower(); return; }
+        if (i === 1) { if (body.powered) body.nav.bluetooth.btToggleScan(); return; }
         const r = body.rows[i - body._headerCount];
         if (!r) return;
-        if (r.group === "connected") body.nav.btDisconnect(r.dev.mac);
-        else if (r.group === "saved") body.nav.btConnect(r.dev.mac);
-        else if (body.nav.btPairingMac === "") body.nav.btPairAndConnect(r.dev.mac);
+        if (r.group === "connected") body.nav.bluetooth.btDisconnect(r.dev.mac);
+        else if (r.group === "saved") body.nav.bluetooth.btConnect(r.dev.mac);
+        else if (body.nav.bluetooth.btPairingMac === "") body.nav.bluetooth.btPairAndConnect(r.dev.mac);
     }
 
     function kbdHandle(event) {
         const k = event.key;
         if (!body.nav) return false;
-        if (k === Qt.Key_T) { body.nav.btTogglePower(); return true; }
-        if (k === Qt.Key_S) { if (body.powered) body.nav.btToggleScan(); return true; }
+        if (k === Qt.Key_T) { body.nav.bluetooth.btTogglePower(); return true; }
+        if (k === Qt.Key_S) { if (body.powered) body.nav.bluetooth.btToggleScan(); return true; }
         if (k === Qt.Key_R) { body.refresh(); return true; }
         const n = body._headerCount + body.rows.length;
         if (k === Qt.Key_Up || k === Qt.Key_Left) { body.kbdIndex = Math.max(0, body.kbdIndex - 1); return true; }
@@ -126,8 +126,8 @@ Item {
                 readonly property var dev: modelData.dev
                 readonly property string group: modelData.group
                 readonly property bool kbdFocused: body.kbdIndex === index + body._headerCount
-                readonly property bool pairing: dev.mac === body.nav.btPairingMac
-                readonly property bool failed: dev.mac === body.nav.btPairError
+                readonly property bool pairing: dev.mac === body.nav.bluetooth.btPairingMac
+                readonly property bool failed: dev.mac === body.nav.bluetooth.btPairError
                 width: col.width
                 spacing: 4
 

@@ -196,11 +196,11 @@ Item {
                 tone: n.network.netKind === "none" ? n.inkDeep : n.ink
             },
             bluetooth: {
-                glyph: n.btIcon,
+                glyph: n.bluetooth.btIcon,
                 label: "BLUETOOTH",
-                sub: !n.btPowered ? "OFF"
-                                  : (n.btCount > 0 ? n.btCount + " CONN" : "ON"),
-                tone: !n.btPowered ? n.inkDeep : n.ink
+                sub: !n.bluetooth.btPowered ? "OFF"
+                                  : (n.bluetooth.btCount > 0 ? n.bluetooth.btCount + " CONN" : "ON"),
+                tone: !n.bluetooth.btPowered ? n.inkDeep : n.ink
             },
             weather: {
                 glyph: n.weather.unavailable ? "?"

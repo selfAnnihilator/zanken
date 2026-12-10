@@ -17,9 +17,9 @@ CardWindow {
     anchorBarY: root.popupAnchorY
 
     title: "BLUETOOTH"
-    subtitle: !root.btPowered ? "OFF"
-            : root.btScanning ? "SCANNING"
-            : root.btCount > 0 ? "CONNECTED"
+    subtitle: !root.bluetooth.btPowered ? "OFF"
+            : root.bluetooth.btScanning ? "SCANNING"
+            : root.bluetooth.btCount > 0 ? "CONNECTED"
             : "READY"
 
     onDismiss: root.bluetoothVisible = false

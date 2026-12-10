@@ -233,7 +233,7 @@ rg -Fq '"SAVED DEVICES" : "NEARBY"' "$ROOT/default/desktop/quickshell/QuickBluet
 rg -Fq 'body.scanning ? "DISCOVERING…" : "NO DEVICES DISCOVERED"' "$ROOT/default/desktop/quickshell/QuickBluetoothBody.qml" || fail "Bluetooth panel shows a discovery state while scanning"
 rg -Fq 'label: body.scanning ? "STOP SCAN" : "SCAN"' "$ROOT/default/desktop/quickshell/QuickBluetoothBody.qml" || fail "Bluetooth panel gives its empty state a primary discovery action"
 rg -Fq 'S or SCAN to look for headphones, keyboards' "$ROOT/default/desktop/quickshell/QuickBluetoothBody.qml" || fail "Bluetooth panel explains what discovery finds"
-rg -Fq 'function btPairAndConnect(mac)' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "Bluetooth panel pairs before connecting new devices"
+rg -Fq 'function btPairAndConnect(mac)' "$ROOT/default/desktop/quickshell/BluetoothService.qml" || fail "Bluetooth panel pairs before connecting new devices"
 rg -Fq 'target: "bluetooth"' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "Bluetooth panel can be opened through Quickshell IPC"
 pass "Bluetooth panel groups device states and pairs new devices before connecting"
 

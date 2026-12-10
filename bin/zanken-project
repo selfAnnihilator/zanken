@@ -1,0 +1,240 @@
+#!/bin/bash
+
+# zanken:summary=Save, open and close projects: a named workspace with its Zellij session, accent and note
+# zanken:args=[list [--json]|save [name]|open <name>|close [name]|delete <name> [--force]]
+# zanken:examples=zanken project save kaze | zanken project open kaze | zanken project list
+#
+# A project is ~/.config/zanken/projects/<name>.toml (name, dir, zellij,
+# accent) plus <name>.md, a free-form note. "save" captures the focused
+# workspace; "open" focuses the project's workspace, or names an empty one
+# and attaches a terminal to its Zellij session in its directory. Nothing
+# reopens at login: Zellij keeps the sessions, projects open on request.
+
+set -euo pipefail
+
+PROJECTS_DIR="$HOME/.config/zanken/projects"
+
+die() { echo "zanken-project: $*" >&2; exit 1; }
+usage() { sed -n 's/^# zanken:args=/Usage: zanken-project /p' "$0" >&2; exit 2; }
+
+# ---------- project files ----------
+toml_get() { # key file
+  sed -n "s/^$1[[:space:]]*=[[:space:]]*\"\\(.*\\)\"[[:space:]]*\$/\\1/p" "$2" | head -n1
+}
+project_file() { echo "$PROJECTS_DIR/$1.toml"; }
+note_file() { echo "$PROJECTS_DIR/$1.md"; }
+expand_home() { local p=$1; [[ $p == "~" || $p == "~/"* ]] && p="$HOME${p:1}"; echo "$p"; }
+short_home() { local p=$1; [[ $p == "$HOME" || $p == "$HOME/"* ]] && p="~${p#"$HOME"}"; echo "$p"; }
+
+clean_name() {
+  local n
+  n=$(printf '%s' "$1" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9._-')
+  [[ -n $n ]] || die "'$1' is not a usable project name (letters, digits, . _ -)"
+  echo "$n"
+}
+
+require_project() {
+  [[ -f $(project_file "$1") ]] || die "no project '$1' (see: zanken project list)"
+}
+
+# ---------- niri ----------
+workspaces() { niri msg --json workspaces; }
+windows() { niri msg --json windows; }
+focused_workspace() { workspaces | jq -c 'map(select(.is_focused)) | .[0] // empty'; }
+workspace_by_name() { workspaces | jq -c --arg n "$1" 'map(select(.name == $n)) | .[0] // empty'; }
+
+# ---------- zellij ----------
+zellij_sessions() { # names, running and resurrectable
+  zellij list-sessions --no-formatting 2>/dev/null | sed 's/ \[Created.*$//' || true
+}
+zellij_state() { # running | saved | none
+  local line
+  line=$(zellij list-sessions --no-formatting 2>/dev/null | awk -v s="$1" '{ n=$0; sub(/ \[Created.*$/, "", n); if (n == s) { print; exit } }')
+  if [[ -z $line ]]; then echo none
+  elif [[ $line == *"EXITED - attach to resurrect"* ]]; then echo saved
+  else echo running
+  fi
+}
+# Directory of a running session: the focused pane's cwd, resolved against
+# the layout's base cwd.
+zellij_dir() {
+  local layout base pane
+  layout=$(timeout 3 zellij --session "$1" action dump-layout 2>/dev/null) || return 0
+  base=$(printf '%s\n' "$layout" | sed -n 's/^[[:space:]]*cwd "\(.*\)"[[:space:]]*$/\1/p' | head -n1)
+  pane=$(printf '%s\n' "$layout" | grep -m1 'focus=true' | sed -n 's/.*cwd="\([^"]*\)".*/\1/p')
+  if [[ -n $pane && $pane != /* && -n $base ]]; then pane="$base/$pane"; fi
+  [[ -n ${pane:-$base} ]] && echo "${pane:-$base}"
+}
+# The Zellij session shown in a terminal on workspace $1 (most recently
+# focused first). Zellij titles its terminal "<session> | <pane>".
+workspace_session() {
+  local sessions
+  sessions=$(zellij_sessions | jq -Rsc 'split("\n") | map(select(length > 0))')
+  windows | jq -r --argjson ws "$1" --argjson sessions "$sessions" '
+    [.[] | select(.workspace_id == $ws and .app_id == "foot")
+         | {t: ((.title // "") | split(" | ")[0]), f: [.focus_timestamp.secs // 0, .focus_timestamp.nanos // 0]}
+         | select(.t as $t | $sessions | index($t))]
+    | sort_by(.f) | reverse | .[0].t // empty'
+}
+
+# ---------- accent ----------
+# First theme colour no other project uses; cycles if all are taken.
+pick_accent() {
+  local colors used c
+  colors="$HOME/.config/zanken/current/theme/colors.toml"
+  used=$(cat "$PROJECTS_DIR"/*.toml 2>/dev/null | sed -n 's/^accent[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' | tr '[:upper:]' '[:lower:]')
+  local palette=()
+  for key in color4 color5 color6 color2 color3 color1 color12 color13 color14 color10 color11 color9; do
+    c=$(sed -n "s/^$key[[:space:]]*=[[:space:]]*\"\\(#[0-9a-fA-F]\\{6\\}\\)\".*/\\1/p" "$colors" 2>/dev/null | head -n1 | tr '[:upper:]' '[:lower:]')
+    [[ -n $c ]] && palette+=("$c")
+  done
+  (( ${#palette[@]} )) || { echo ""; return; }
+  for c in "${palette[@]}"; do
+    grep -qx "$c" <<<"$used" || { echo "$c"; return; }
+  done
+  echo "${palette[$(( $(ls "$PROJECTS_DIR"/*.toml 2>/dev/null | wc -l) % ${#palette[@]} ))]}"
+}
+
+# ---------- commands ----------
+cmd_save() {
+  local ws ws_id ws_name name session dir accent file
+  ws=$(focused_workspace); [[ -n $ws ]] || die "no focused workspace"
+  ws_id=$(jq -r .id <<<"$ws"); ws_name=$(jq -r '.name // empty' <<<"$ws")
+  session=$(workspace_session "$ws_id")
+
+  if [[ -n ${1:-} ]]; then name=$(clean_name "$1")
+  elif [[ -n $ws_name ]]; then name=$ws_name
+  elif [[ -n $session ]]; then name=$(clean_name "$session")
+  else die "name the project: zanken project save <name>"
+  fi
+
+  local other
+  other=$(workspace_by_name "$name")
+  if [[ -n $other && $(jq -r .id <<<"$other") != "$ws_id" ]]; then
+    die "another workspace is already called '$name'"
+  fi
+
+  file=$(project_file "$name")
+  mkdir -p "$PROJECTS_DIR"
+  [[ -n $session ]] || session=$( [[ -f $file ]] && toml_get zellij "$file" || echo "$name")
+  dir=$( [[ $(zellij_state "$session") == running ]] && zellij_dir "$session" || true)
+  [[ -n $dir ]] || dir=$( [[ -f $file ]] && expand_home "$(toml_get dir "$file")" || echo "$HOME")
+  accent=$( [[ -f $file ]] && toml_get accent "$file" || true)
+  [[ -n $accent ]] || accent=$(pick_accent)
+
+  cat >"$file.tmp" <<EOF
+# Zanken project. Edit freely; "zanken project save" rewrites it.
+name = "$name"
+dir = "$(short_home "$dir")"
+zellij = "$session"
+accent = "$accent"
+EOF
+  mv "$file.tmp" "$file"
+  [[ -f $(note_file "$name") ]] || printf '# %s\n\n' "$name" >"$(note_file "$name")"
+
+  niri msg action set-workspace-name "$name" >/dev/null
+  echo "Saved project '$name': Zellij '$session' in $(short_home "$dir")${accent:+, accent $accent}"
+}
+
+cmd_open() {
+  [[ -n ${1:-} ]] || usage
+  local name file session dir ws target window_id
+  name=$(clean_name "$1"); require_project "$name"; file=$(project_file "$name")
+  session=$(toml_get zellij "$file"); session=${session:-$name}
+  dir=$(expand_home "$(toml_get dir "$file")"); [[ -d $dir ]] || dir=$HOME
+
+  ws=$(workspace_by_name "$name")
+  if [[ -z $ws ]]; then
+    # niri always keeps an empty workspace at the end of each output.
+    target=$(workspaces | jq -r '
+      (map(select(.is_focused)) | .[0].output) as $out
+      | map(select(.output == $out and .active_window_id == null and .name == null))
+      | sort_by(.idx) | .[0].idx // empty')
+    [[ -n $target ]] || die "no empty workspace to use"
+    niri msg action focus-workspace "$target" >/dev/null
+    niri msg action set-workspace-name "$name" >/dev/null
+  else
+    niri msg action focus-workspace "$name" >/dev/null
+    # Already open with windows: focusing it is all "open" means.
+    if [[ $(jq -r '.active_window_id // empty' <<<"$ws") != "" ]]; then
+      return 0
+    fi
+  fi
+
+  # A terminal already showing the session elsewhere is moved here instead
+  # of opening a second client.
+  window_id=$(zanken-cmd-zellij-session window "$session" 2>/dev/null || true)
+  if [[ -n $window_id ]]; then
+    local here
+    here=$(windows | jq -r --argjson id "$window_id" --arg n "$name" \
+      --argjson ws "$(workspace_by_name "$name" | jq .id)" '.[] | select(.id == $id) | .workspace_id == $ws')
+    if [[ $here != true ]]; then
+      niri msg action move-window-to-workspace --window-id "$window_id" --focus false "$name" >/dev/null
+    fi
+    niri msg action focus-window --id "$window_id" >/dev/null
+  else
+    # Detach at once: the launcher looks up the session before it reaches
+    # its own setsid, and would die with this script if still attached.
+    # Clear Zellij's variables too: run from inside a Zellij pane they would
+    # be inherited, and zanken-launch-zellij refuses to nest and just exits.
+    ZANKEN_TERMINAL_CWD="$dir" setsid -f env -u ZELLIJ -u ZELLIJ_SESSION_NAME -u ZELLIJ_PANE_ID \
+      zanken-launch-terminal-zellij "$session" >/dev/null 2>&1
+  fi
+}
+
+cmd_close() {
+  local name ws ws_id ids
+  if [[ -n ${1:-} ]]; then name=$(clean_name "$1")
+  else name=$(focused_workspace | jq -r '.name // empty')
+  fi
+  [[ -n $name ]] || die "this workspace is not a project; name one: zanken project close <name>"
+  ws=$(workspace_by_name "$name"); [[ -n $ws ]] || { echo "Project '$name' is not open"; return 0; }
+  ws_id=$(jq -r .id <<<"$ws")
+  ids=$(windows | jq -r --argjson ws "$ws_id" '.[] | select(.workspace_id == $ws) | .id')
+  for id in $ids; do niri msg action close-window --id "$id" >/dev/null || true; done
+  niri msg action unset-workspace-name "$name" >/dev/null || true
+  echo "Closed project '$name' ($(wc -w <<<"$ids") windows); its Zellij session keeps running"
+}
+
+cmd_delete() {
+  [[ -n ${1:-} ]] || usage
+  local name note
+  name=$(clean_name "$1"); require_project "$name"; note=$(note_file "$name")
+  if [[ -f $note && $(grep -cv '^\s*$\|^# ' "$note" || true) -gt 0 && ${2:-} != "--force" ]]; then
+    die "'$name' has notes in $note; delete with --force to remove them too"
+  fi
+  [[ -n $(workspace_by_name "$name") ]] && niri msg action unset-workspace-name "$name" >/dev/null || true
+  rm -f "$(project_file "$name")" "$note"
+  echo "Deleted project '$name' (its Zellij session is untouched)"
+}
+
+cmd_list() {
+  local json=false
+  [[ ${1:-} == "--json" ]] && json=true
+  local open_names rows="[]"
+  open_names=$(workspaces | jq -c '[.[] | select(.name != null) | {key: .name, value: {idx, focused: .is_focused}}] | from_entries')
+  shopt -s nullglob
+  for f in "$PROJECTS_DIR"/*.toml; do
+    local n s
+    n=$(toml_get name "$f"); n=${n:-$(basename "$f" .toml)}
+    s=$(toml_get zellij "$f"); s=${s:-$n}
+    rows=$(jq -c --arg n "$n" --arg d "$(toml_get dir "$f")" --arg s "$s" --arg a "$(toml_get accent "$f")" \
+      --arg st "$(zellij_state "$s")" --arg note "$(note_file "$n")" --argjson open "$open_names" \
+      '. + [{name: $n, dir: $d, zellij: $s, accent: $a, session: $st, note: $note,
+             open: ($open[$n] != null), focused: ($open[$n].focused // false)}]' <<<"$rows")
+  done
+  if $json; then echo "$rows"; return; fi
+  [[ $rows != "[]" ]] || { echo "No projects yet. Arrange a workspace, then: zanken project save <name>"; return; }
+  jq -r '.[] | [ (if .focused then "*" elif .open then "+" else " " end) + " " + .name,
+                 "zellij:" + .zellij + " (" + .session + ")", .dir, .accent] | @tsv' <<<"$rows" | column -t -s $'\t'
+}
+
+case "${1:-list}" in
+  list)   shift || true; cmd_list "$@" ;;
+  save)   shift; cmd_save "$@" ;;
+  open)   shift; cmd_open "$@" ;;
+  close)  shift; cmd_close "$@" ;;
+  delete) shift; cmd_delete "$@" ;;
+  -h|--help|help) usage ;;
+  *) usage ;;
+esac

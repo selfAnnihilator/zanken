@@ -26,7 +26,8 @@ fi
 
 # Match the existing Niri Foot windows, including their active theme. The generic
 # xdg-terminal-exec route can choose a different installed terminal emulator.
-foot_args=(--config="$HOME/.config/foot/foot.ini" --working-directory="$(zanken-cmd-terminal-cwd)")
+# ZANKEN_TERMINAL_CWD lets callers (zanken-project) start in a chosen directory.
+foot_args=(--config="$HOME/.config/foot/foot.ini" --working-directory="${ZANKEN_TERMINAL_CWD:-$(zanken-cmd-terminal-cwd)}")
 if [[ -n $session_name ]]; then
   # An attached application may not emit a title until its next prompt.
   # Give window discovery a session identity immediately on attachment.

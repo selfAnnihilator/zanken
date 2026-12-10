@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# zanken:summary=Switch to the theme Aether generated last
+# zanken:examples=zanken theme set aether
+#
+# `aether --generate` writes an Omarchy-format theme (colors.toml, app
+# configs, backgrounds/) to ~/.config/aether/theme and then expects
+# omarchy-theme-set to activate it, which Zanken does not have. This links
+# that directory in as the user theme "aether" and switches to it, so the
+# wallpaper and colours Aether picked actually take effect.
+
+set -e
+
+SRC="$HOME/.config/aether/theme"
+DEST="$HOME/.config/zanken/themes/aether"
+
+if [[ ! -f $SRC/colors.toml ]]; then
+  echo "No Aether theme at $SRC: run 'aether --generate <wallpaper>' first" >&2
+  exit 1
+fi
+
+if [[ ! -L $DEST ]]; then
+  if [[ -e $DEST ]]; then
+    echo "$DEST exists and is not a link to Aether's theme; leaving it alone" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "$DEST")"
+  ln -s "$SRC" "$DEST"
+fi
+
+exec zanken-theme-set aether

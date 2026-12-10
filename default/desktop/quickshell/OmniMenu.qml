@@ -138,7 +138,7 @@ Item {
           longAction: "qs -c zanken ipc call display reset" },
         { key: "aether",      keywords: "aether theme blueprint palette swatch picker wallpaper",
           action: "qs -c zanken ipc call aether toggle",
-          longAction: "sh -c 'aether --generate \"$(aether --random-wallpaper)\"'" },
+          longAction: "aether --generate \"$(aether --random-wallpaper)\" && zanken-theme-set-aether" },
         { key: "cpu",         keywords: "cpu processor memory monitor btop top htop performance load",
           action: "zanken-launch-or-focus-tui btop" },
         { key: "calendar",    keywords: "calendar date month day today schedule planner",

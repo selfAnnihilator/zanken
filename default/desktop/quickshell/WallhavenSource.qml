@@ -108,6 +108,7 @@ Item {
             + " && { [ -f " + JSON.stringify(dest) + " ]"
             + "       || curl -fsSL --max-time 60 -o " + JSON.stringify(dest) + " " + JSON.stringify(url) + "; }"
             + " && aether --generate " + JSON.stringify(dest) + modeArg
+            + " && zanken-theme-set-aether"
         );
     }
 

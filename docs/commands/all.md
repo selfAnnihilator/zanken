@@ -1,6 +1,6 @@
 # All Commands
 
-274 public commands generated from CLI metadata.
+275 public commands generated from CLI metadata.
 
 | Command | Description |
 |---------|-------------|
@@ -222,6 +222,7 @@
 | `zanken-theme-list` | List available themes |
 | `zanken-theme-refresh` | Refresh the current theme from its templates. |
 | `zanken-theme-remove` | Remove a user-installed theme |
+| `zanken-theme-set-aether` | Switch to the theme Aether generated last |
 | `zanken-theme-set` | Apply an Zanken theme |
 | `zanken-theme-switcher` | Open the Zanken theme switcher |
 | `zanken-theme-update` | Update user-installed git themes |

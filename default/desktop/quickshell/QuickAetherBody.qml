@@ -135,7 +135,7 @@ Item {
                 if (body.nav) body.nav.applyAetherBlueprint(body._bps[ci].name);
                 body.close();
             } else {
-                if (body.nav) body.nav.run("sh -c 'aether --generate \"$(aether --random-wallpaper)\"'");
+                if (body.nav) body.nav.run("aether --generate \"$(aether --random-wallpaper)\" && zanken-theme-set-aether");
                 body.close();
             }
         } else if (body.mode === "wallhaven") {
@@ -293,7 +293,7 @@ Item {
                 label: "RANDOM"
                 selected: body.kbdIndex === (body._headerCount + body._bps.length)
                 onClicked: {
-                    if (body.nav) body.nav.run("sh -c 'aether --generate \"$(aether --random-wallpaper)\"'");
+                    if (body.nav) body.nav.run("aether --generate \"$(aether --random-wallpaper)\" && zanken-theme-set-aether");
                     body.close();
                 }
             }

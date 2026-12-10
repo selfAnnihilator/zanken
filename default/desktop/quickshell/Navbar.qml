@@ -1062,7 +1062,8 @@ Item {
 
     // ---------- Aether popup state ----------
     // Lightweight quick-handle: a list of saved Aether blueprints with
-    // colour-swatch previews. Click applies via `aether --apply-blueprint`,
+    // colour-swatch previews. Click applies via `aether --apply-blueprint`
+    // then zanken-theme-set-aether (Aether alone only targets Omarchy),
     // so the heavy GUI only opens when explicitly requested.
     property bool aetherVisible: false
     property var  aetherBlueprints: []
@@ -1113,7 +1114,7 @@ Item {
 
     function applyAetherBlueprint(name) {
         if (!name) return;
-        root.run("aether --apply-blueprint " + JSON.stringify(name));
+        root.run("aether --apply-blueprint " + JSON.stringify(name) + " && zanken-theme-set-aether");
         root.aetherVisible = false;
     }
 

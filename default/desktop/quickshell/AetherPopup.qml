@@ -524,7 +524,7 @@ CardWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 label: "RANDOM REGEN"
                 onActivated: {
-                    aetherPopup.root.run("sh -c 'aether --generate \"$(aether --random-wallpaper)\"'");
+                    aetherPopup.root.run("aether --generate \"$(aether --random-wallpaper)\" && zanken-theme-set-aether");
                     aetherPopup.root.aetherVisible = false;
                 }
             }

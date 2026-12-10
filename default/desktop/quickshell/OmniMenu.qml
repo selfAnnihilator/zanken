@@ -240,7 +240,32 @@ Item {
     // No search field in quickMode — tiles are always the full set so
     // grid arithmetic (gridCols * row) stays predictable. Kept as a
     // separate property so non-quick code paths don't need to branch.
-    readonly property var filteredQuickTiles: root.quickTilesBase
+    readonly property var filteredQuickTiles: root.quickTilesBase.filter(function(t) {
+        return root.moduleOn(t.key === "cpu" ? "system" : t.key);
+    })
+
+    // Feature switches (Modules.qml, ~/.config/zanken/shell.json). An entry
+    // belongs to a feature when its command opens that feature's popup over
+    // IPC or launches its picker; switched-off features drop out of results.
+    readonly property var modules: root.navbar ? root.navbar.modules : null
+    readonly property var ipcModule: ({
+        wifi: "network", bluetooth: "bluetooth", weather: "weather", aether: "aether",
+        display: "display", calendar: "calendar", idle: "idle", notifications: "notifications",
+        tray: "tray", clipboard: "clipboard", system: "system", power: "power", music: "music",
+        screenshots: "screenshots", videos: "videos"
+    })
+    function moduleOn(name) {
+        if (!root.modules || !name) return true;
+        return root.modules.names.indexOf(name) === -1 || root.modules.on(name);
+    }
+    function moduleOfCommand(cmd) {
+        if (!cmd) return "";
+        const ipc = /ipc call ([a-z-]+)/.exec(cmd);
+        if (ipc) return root.ipcModule[ipc[1]] || "";
+        if (/zanken-launch-wifi/.test(cmd)) return "network";
+        if (/zanken-launch-bluetooth/.test(cmd)) return "bluetooth";
+        return "";
+    }
 
     // Same launch envelope as activate() so popup IPCs (qs ipc call …)
     // get fired off-process and quickshell can close immediately.
@@ -409,7 +434,13 @@ Item {
     // 200+ entry array on unrelated property touches.
     property var zanken: []
     property var nav: []
-    readonly property var allItems: root.zanken.concat(appScan.apps).concat(navbarApps.items).concat(tuis.items).concat(themes.items).concat(lockThemes.items)
+    readonly property var allItems: {
+        // Read modules.off so the list re-filters live when shell.json changes.
+        const _off = root.modules ? root.modules.off : null;
+        return root.zanken.concat(appScan.apps).concat(navbarApps.items).concat(tuis.items)
+            .concat(themes.items).concat(lockThemes.items)
+            .filter(function(it) { return root.moduleOn(root.moduleOfCommand(it.exec)); });
+    }
 
     // ---------- Launcher ----------
     // Matches zanken's launch convention (see zanken-launch-or-focus):

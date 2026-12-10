@@ -1,0 +1,88 @@
+#!/bin/bash
+
+# zanken:summary=Switch bar features (weather, bluetooth, music…) on or off
+# zanken:args=[list|on|off|reset] [feature…]
+# zanken:examples=zanken shell modules | zanken shell modules off weather aether | zanken shell modules on weather
+
+# A switched-off feature disappears from the bar, OmniMenu and keybinds, and
+# its background polling stops. The bar watches the file, so changes apply
+# immediately. Stored in ~/.config/zanken/shell.json under "modules".
+
+set -euo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/zanken/shell.json"
+# Keep in sync with default/desktop/quickshell/Modules.qml.
+FEATURES="system tray weather idle clipboard bluetooth network audio microphone battery notifications music privacy calendar display screenshots videos aether power"
+
+usage() {
+  cat <<USAGE
+Usage: zanken shell modules [list|on|off|reset] [feature…]
+
+  list           Show every feature and whether it is on (default).
+  off <feature>  Hide features and stop their background work.
+  on <feature>   Bring features back.
+  reset          Turn everything back on.
+
+Features: $FEATURES
+USAGE
+}
+
+action=${1:-list}
+[[ $# -gt 0 ]] && shift
+
+case $action in
+  -h | --help) usage; exit 0 ;;
+  list | on | off | reset) ;;
+  *) usage >&2; exit 1 ;;
+esac
+
+if [[ $action == on || $action == off ]]; then
+  [[ $# -gt 0 ]] || { echo "Name at least one feature. Features: $FEATURES" >&2; exit 1; }
+  for name in "$@"; do
+    [[ " $FEATURES " == *" $name "* ]] || { echo "Unknown feature: $name. Features: $FEATURES" >&2; exit 1; }
+  done
+fi
+
+python3 -I - "$CONFIG" "$action" "$FEATURES" "$@" <<'PY'
+import json, os, sys, tempfile
+
+path, action, features, names = sys.argv[1], sys.argv[2], sys.argv[3].split(), sys.argv[4:]
+try:
+    with open(path) as fh:
+        config = json.load(fh)
+    if not isinstance(config, dict):
+        raise ValueError("top level is not an object")
+except FileNotFoundError:
+    config = {}
+except (OSError, ValueError) as err:
+    sys.exit(f"Cannot read {path}: {err}. Fix or remove it, then try again.")
+
+modules = config.get("modules")
+if not isinstance(modules, dict):
+    modules = {}
+
+if action == "list":
+    for name in features:
+        print(f"  {'on ' if modules.get(name) is not False else 'off'}  {name}")
+    sys.exit(0)
+
+if action == "reset":
+    modules = {}
+else:
+    for name in names:
+        if action == "off":
+            modules[name] = False
+        else:
+            modules.pop(name, None)
+
+config["modules"] = modules
+os.makedirs(os.path.dirname(path), exist_ok=True)
+# Write atomically: the bar watches this file and must never read half of it.
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".shell.json.")
+with os.fdopen(fd, "w") as fh:
+    json.dump(config, fh, indent=2)
+    fh.write("\n")
+os.replace(tmp, path)
+off = [n for n in features if modules.get(n) is False]
+print("Off: " + (", ".join(off) if off else "nothing (everything is on)"))
+PY

@@ -298,6 +298,7 @@ PanelWindow {
 
             Module {
                 id: zankenModule
+                visible: bar.root.modules.system
                 root: bar.root
                 glyph: bar.root.icoZanken
                 tooltip: "System"
@@ -334,6 +335,7 @@ PanelWindow {
 
             Module {
                 id: trayMod
+                visible: bar.root.modules.tray
                 root: bar.root
                 glyph: bar.root.trayVisible ? String.fromCodePoint(0xf0143) : String.fromCodePoint(0xf0140)
                 tooltip: bar.root.trayItemCount > 0 ? "System tray · " + bar.root.trayItemCount + " items" : "System tray"
@@ -347,12 +349,13 @@ PanelWindow {
                 }
             }
 
-            Separator { root: bar.root }
+            Separator { root: bar.root; visible: bar.root.modules.tray && bar.root.modules.weather }
 
             // Pop-up / overlay openers sit on the inside of the right
             // cluster — weather, display tweaks, screenshots browser.
             Module {
                 id: weatherMod
+                visible: bar.root.modules.weather
                 root: bar.root
                 Component.onCompleted: bar.root.weatherAnchorItem = weatherMod
                 // Muted middle dot stands in until the first wttr fetch
@@ -377,7 +380,7 @@ PanelWindow {
             // OmniMenu Quick panel (Alt+Space). The bar keeps only the
             // always-glanced status indicators on the right.
 
-            Separator { root: bar.root }
+            Separator { root: bar.root; visible: bar.root.modules.tray || bar.root.modules.weather }
 
             // System indicators read right-to-left as
             //   battery · sound · wifi · bluetooth · cpu · [edge]
@@ -385,6 +388,7 @@ PanelWindow {
             // bar-position chevron.
             Module {
                 id: coffeeMod
+                visible: bar.root.modules.idle
                 root: bar.root
                 glyph: bar.root.icoCoffee
                 tooltip: bar.root.idleInhibit ? "Idle inhibitor: ON" : "Idle inhibitor: OFF"
@@ -402,6 +406,7 @@ PanelWindow {
 
             Module {
                 id: clipboardMod
+                visible: bar.root.modules.clipboard
                 root: bar.root
                 glyph: String.fromCodePoint(0xf0c5)
                 tooltip: bar.root.clipHistory.length > 0
@@ -417,6 +422,7 @@ PanelWindow {
 
             Module {
                 id: bluetoothMod
+                visible: bar.root.modules.bluetooth
                 root: bar.root
                 glyph: bar.root.btIcon
                 tooltip: {
@@ -434,6 +440,7 @@ PanelWindow {
 
             Module {
                 id: netMod
+                visible: bar.root.modules.network
                 root: bar.root
                 glyph: bar.root.netIcon
                 tooltip: {
@@ -519,6 +526,7 @@ PanelWindow {
 
             Module {
                 id: audioMod
+                visible: bar.root.modules.audio
                 root: bar.root
                 glyph: bar.root.audioIcon
                 tooltip: bar.root.audioMuted
@@ -534,6 +542,7 @@ PanelWindow {
 
             Module {
                 id: microphoneMod
+                visible: bar.root.modules.microphone
                 root: bar.root
                 glyph: bar.root.audioDefaultSource && bar.root.audioDefaultSource.muted
                        ? bar.root.icoMicOff : bar.root.icoMicOn
@@ -551,7 +560,7 @@ PanelWindow {
 
             Module {
                 id: battMod
-                visible: bar.root.hasBattery
+                visible: bar.root.hasBattery && bar.root.modules.battery
                 root: bar.root
                 Component.onCompleted: bar.root.batteryAnchorItem = battMod
                 glyph: bar.root.batteryIcon()
@@ -574,6 +583,7 @@ PanelWindow {
 
             Item {
                 id: notifItem
+                visible: bar.root.modules.notifications
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: bar.root.barHeight
@@ -613,7 +623,7 @@ PanelWindow {
 
             Separator {
                 root: bar.root
-                visible: bar.root.isHorizontal && bar.root.musicTitle.length > 0
+                visible: bar.root.isHorizontal && bar.root.musicTitle.length > 0 && bar.root.modules.music
             }
         }
     }

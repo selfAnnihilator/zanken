@@ -1,6 +1,6 @@
 # All Commands
 
-273 public commands generated from CLI metadata.
+274 public commands generated from CLI metadata.
 
 | Command | Description |
 |---------|-------------|
@@ -194,6 +194,7 @@
 | `zanken-setup-security-fido2` | Set up FIDO2 authentication for sudo and polkit |
 | `zanken-setup-security-fingerprint` | Set up fingerprint authentication for sudo and polkit |
 | `zanken-menu-share` | Share clipboard, files, or folders with LocalSend |
+| `zanken-shell-modules` | Switch bar features (weather, bluetooth, music…) on or off |
 | `zanken-show-done` | Display a "Done!" message with a spinner and wait for user to press any key. |
 | `zanken-show-logo` | Display the Zanken logo in the terminal using green color. |
 | `zanken-snapshot` | Create or restore system snapshots with snapper |

@@ -164,6 +164,10 @@ Item {
 
     property bool powerVisible: false
 
+    // Feature switches from ~/.config/zanken/shell.json (see Modules.qml).
+    Modules { id: modulesObj }
+    readonly property var modules: modulesObj
+
     // ---------- Usage logging (opt-in: `zanken usage on`)
     // While the session's BASH_ENV points at Zanken's usage hook, each popup
     // open (and OmniMenu use, via logUse) is appended to the same local log
@@ -189,23 +193,23 @@ Item {
         }
     }
     Process { id: usageWriter }
-    onWifiVisibleChanged:          if (wifiVisible) logUse("popup:wifi")
-    onBluetoothVisibleChanged:     if (bluetoothVisible) logUse("popup:bluetooth")
-    onAudioVisibleChanged:         if (audioVisible) logUse("popup:audio")
-    onAudioInputVisibleChanged:    if (audioInputVisible) logUse("popup:audio-input")
-    onMusicVisibleChanged:         if (musicVisible) logUse("popup:music")
-    onBatteryVisibleChanged:       if (batteryVisible) logUse("popup:battery")
-    onNotificationsVisibleChanged: if (notificationsVisible) logUse("popup:notifications")
-    onClipboardVisibleChanged:     if (clipboardVisible) logUse("popup:clipboard")
-    onTrayVisibleChanged:          if (trayVisible) logUse("popup:tray")
-    onPowerVisibleChanged:         if (powerVisible) logUse("popup:power")
-    onSystemVisibleChanged:        if (systemVisible) logUse("popup:system")
-    onScreenshotsVisibleChanged:   if (screenshotsVisible) logUse("popup:screenshots")
-    onVideosVisibleChanged:        if (videosVisible) logUse("popup:videos")
-    onAetherVisibleChanged:        if (aetherVisible) logUse("popup:aether")
-    onCalendarVisibleChanged:      if (calendarVisible) logUse("popup:calendar")
-    onDisplayVisibleChanged:       if (displayVisible) logUse("popup:display")
-    onWeatherVisibleChanged:       if (weatherVisible) logUse("popup:weather")
+    onWifiVisibleChanged: if (wifiVisible) { if (!modules.network) wifiVisible = false; else logUse("popup:wifi"); }
+    onBluetoothVisibleChanged: if (bluetoothVisible) { if (!modules.bluetooth) bluetoothVisible = false; else logUse("popup:bluetooth"); }
+    onAudioVisibleChanged: if (audioVisible) { if (!modules.audio) audioVisible = false; else logUse("popup:audio"); }
+    onAudioInputVisibleChanged: if (audioInputVisible) { if (!modules.microphone) audioInputVisible = false; else logUse("popup:audio-input"); }
+    onMusicVisibleChanged: if (musicVisible) { if (!modules.music) musicVisible = false; else logUse("popup:music"); }
+    onBatteryVisibleChanged: if (batteryVisible) { if (!modules.battery) batteryVisible = false; else logUse("popup:battery"); }
+    onNotificationsVisibleChanged: if (notificationsVisible) { if (!modules.notifications) notificationsVisible = false; else logUse("popup:notifications"); }
+    onClipboardVisibleChanged: if (clipboardVisible) { if (!modules.clipboard) clipboardVisible = false; else logUse("popup:clipboard"); }
+    onTrayVisibleChanged: if (trayVisible) { if (!modules.tray) trayVisible = false; else logUse("popup:tray"); }
+    onPowerVisibleChanged: if (powerVisible) { if (!modules.power) powerVisible = false; else logUse("popup:power"); }
+    onSystemVisibleChanged: if (systemVisible) { if (!modules.system) systemVisible = false; else logUse("popup:system"); }
+    onScreenshotsVisibleChanged: if (screenshotsVisible) { if (!modules.screenshots) screenshotsVisible = false; else logUse("popup:screenshots"); }
+    onVideosVisibleChanged: if (videosVisible) { if (!modules.videos) videosVisible = false; else logUse("popup:videos"); }
+    onAetherVisibleChanged: if (aetherVisible) { if (!modules.aether) aetherVisible = false; else logUse("popup:aether"); }
+    onCalendarVisibleChanged: if (calendarVisible) { if (!modules.calendar) calendarVisible = false; else logUse("popup:calendar"); }
+    onDisplayVisibleChanged: if (displayVisible) { if (!modules.display) displayVisible = false; else logUse("popup:display"); }
+    onWeatherVisibleChanged: if (weatherVisible) { if (!modules.weather) weatherVisible = false; else logUse("popup:weather"); }
 
     property bool systemVisible: false
     property string sysHostname: ""
@@ -1463,6 +1467,7 @@ Item {
             root.weatherLocation = weatherLocFile.text().trim();
             // false→true edge so an in-flight probe doesn't swallow the
             // new URL on a runtime location edit.
+            if (!root.modules.weather) return;
             weatherProbe.running = false;
             weatherProbe.running = true;
         }
@@ -1547,7 +1552,7 @@ Item {
     // handles the half-hourly refresh once the bar is settled.
     Timer {
         interval: 1800000
-        running: true
+        running: root.modules.weather
         repeat: true
         onTriggered: { weatherProbe.running = false; weatherProbe.running = true; }
     }
@@ -1711,7 +1716,7 @@ Item {
             }
         }
     }
-    Timer { interval: 3000; running: true; repeat: true; triggeredOnStart: true
+    Timer { interval: 3000; running: root.modules.network; repeat: true; triggeredOnStart: true
         onTriggered: { netProbe.running = false; netProbe.running = true; } }
 
     // ---------- Network burst detection ----------
@@ -1801,7 +1806,7 @@ Item {
             }
         }
     }
-    Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true
+    Timer { interval: 5000; running: root.modules.bluetooth; repeat: true; triggeredOnStart: true
         onTriggered: { btProbe.running = false; btProbe.running = true; } }
 
     // ---------- Audio status ----------
@@ -1833,7 +1838,7 @@ Item {
             }
         }
     }
-    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true
+    Timer { interval: 2000; running: root.modules.audio || root.modules.microphone; repeat: true; triggeredOnStart: true
         onTriggered: { audioProbe.running = false; audioProbe.running = true; } }
 
     // ---------- Bluetooth device probe ----------
@@ -2062,7 +2067,7 @@ Item {
         id: wifiKnownRefreshTimer
         interval: 30000
         repeat: true
-        running: true
+        running: root.modules.network
         onTriggered: root.refreshWifiKnown()
     }
 

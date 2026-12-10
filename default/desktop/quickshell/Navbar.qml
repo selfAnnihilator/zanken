@@ -1246,9 +1246,9 @@ Item {
     }
 
     // ---------- Display popup state ----------
-    // Held locally because hyprsunset has no `get` verb — we mirror values
-    // so the slider tracks reflect what was last set, even across daemon
-    // restarts.
+    // Warmth and gamma are applied by wlsunset (wlr-gamma-control, which
+    // niri supports), the same tool zanken-toggle-nightlight uses. The
+    // display probe reads them back from wlsunset's command line.
     property bool  displayVisible: false
     property real  warmthK: 6500
     property int   brightnessPct: 100
@@ -1268,10 +1268,26 @@ Item {
     // Rows 4..6 are EDIT / BLANK / RESET — Enter activates.
     property int  displayRow: 0
 
-    // hyprsunset is Hyprland-only; color temp/gamma sliders are disabled on niri.
-    // Brightness via brightnessctl works on any compositor.
-    property bool sunsetReady: false
-    readonly property string ensureSunset: ""
+    // Brightness goes through brightnessctl; warmth and gamma through
+    // wlsunset, restarted (debounced) with a fixed tint whenever they change.
+    Timer {
+        id: sunsetApply
+        interval: 250
+        repeat: false
+        onTriggered: {
+            const k = Math.round(root.warmthK);
+            const g = (root.gammaPct / 100).toFixed(2);
+            if (k >= 6500 && Math.round(root.gammaPct) === 100) {
+                root.run("pkill -x wlsunset");
+                return;
+            }
+            // A 1 K spread (wlsunset rejects equal temperatures) and a
+            // one-minute "day" give a constant tint at -t without needing a
+            // location.
+            root.run("pkill -x wlsunset; sleep 0.1; setsid -f wlsunset -t " + k + " -T " + (k + 1)
+                     + " -g " + g + " -S 00:00 -s 00:01 >/dev/null 2>&1");
+        }
+    }
 
     function openDisplay() {
         root.closeAllCards();
@@ -1281,12 +1297,10 @@ Item {
         root.displayVisible = true;
     }
 
-    function runSunset(verb) { /* no-op on niri */ }
-
     function setWarmth(k) {
         k = Math.max(1000, Math.min(6500, Math.round(k / 50) * 50));
         root.warmthK = k;
-        // color temperature not supported on niri
+        sunsetApply.restart();
     }
     function setBrightness(pct) {
         pct = Math.max(1, Math.min(100, Math.round(pct)));
@@ -1307,13 +1321,14 @@ Item {
     function setGamma(pct) {
         pct = Math.max(50, Math.min(150, Math.round(pct)));
         root.gammaPct = pct;
-        // gamma not supported on niri
+        sunsetApply.restart();
     }
     function applyPreset(p) {
         root.warmthK = p.warmth;
         root.gammaPct = p.gamma;
         root.brightnessPct = p.bright;
         root.run("brightnessctl set " + p.bright + "%");
+        sunsetApply.restart();
     }
     function blankScreen() {
         root.run("sleep 0.25 && niri msg action power-off-monitors");
@@ -1324,6 +1339,7 @@ Item {
         root.gammaPct = 100;
         root.brightnessPct = 100;
         root.run("brightnessctl set 100%");
+        sunsetApply.restart();
     }
 
     // ---------- Display probe ----------
@@ -1339,7 +1355,8 @@ Item {
             + " mb=$(brightnessctl max 2>/dev/null);"
             + " pct=100;"
             + " if [ -n \"$b\" ] && [ -n \"$mb\" ] && [ \"$mb\" -gt 0 ]; then pct=$(( b * 100 / mb )); fi;"
-            + " printf '%s|%d' \"$m\" \"$pct\""]
+            + " w=$(pgrep -ax wlsunset | head -1);"
+            + " printf '%s|%d|%s' \"$m\" \"$pct\" \"$w\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = this.text.trim().split("|");
@@ -1349,6 +1366,13 @@ Item {
                 root.monitorRate   = parseFloat(p[2]) || 60.0;
                 root.monitorScale  = parseFloat(p[3]) || 1.0;
                 root.brightnessPct = parseInt(p[4]) || 100;
+                // wlsunset running → its -t / -g are the live warmth/gamma;
+                // not running → the screen is untinted.
+                const w = p[5] || "";
+                const t = w.match(/ -t (\d+)/);
+                const gm = w.match(/ -g ([0-9.]+)/);
+                root.warmthK  = t ? parseInt(t[1]) : 6500;
+                root.gammaPct = gm ? Math.round(parseFloat(gm[1]) * 100) : 100;
             }
         }
     }

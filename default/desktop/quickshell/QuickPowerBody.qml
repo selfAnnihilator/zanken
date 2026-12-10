@@ -1,10 +1,9 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Power detail panel — six native actions, no zanken-menu indirection.
-// Lock uses hyprlock directly; the rest go through systemctl (login +
-// power) and Hyprland's IPC for logout. Keyboard: arrows / Tab cycle
-// the buttons, Enter activates the focused one.
+// Power tile in OmniMenu: the same session actions as the bar's Power
+// overlay (Navbar.powerActions), laid out as buttons. Keyboard: arrows /
+// Tab cycle the buttons, Enter or 1-5 fires one.
 Item {
     id: body
     required property var root
@@ -16,14 +15,7 @@ Item {
     implicitHeight: col.implicitHeight + 8
 
     property int kbdIndex: 0
-    readonly property var _actions: [
-        { glyph: "󰌾", label: "LOCK",      cmd: "zanken-system-lock" },
-        { glyph: "󰤄", label: "SUSPEND",   cmd: "systemctl suspend" },
-        { glyph: "󰋊", label: "HIBERNATE", cmd: "systemctl hibernate" },
-        { glyph: "󰗽", label: "LOGOUT",    cmd: "niri msg action quit --skip-confirmation" },
-        { glyph: "󰜉", label: "REBOOT",    cmd: "systemctl reboot" },
-        { glyph: "󰐥", label: "SHUTDOWN",  cmd: "systemctl poweroff" }
-    ]
+    readonly property var _actions: body.nav ? body.nav.powerActions : []
 
     function kbdHandle(event) {
         const k = event.key;
@@ -34,6 +26,10 @@ Item {
         }
         if (k === Qt.Key_Right || k === Qt.Key_Down || k === Qt.Key_Tab) {
             body.kbdIndex = (body.kbdIndex + 1) % n;
+            return true;
+        }
+        if (k >= Qt.Key_1 && k < Qt.Key_1 + n) {
+            body._fire(body._actions[k - Qt.Key_1]);
             return true;
         }
         if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {

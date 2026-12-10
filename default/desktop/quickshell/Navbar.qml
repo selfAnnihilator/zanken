@@ -405,6 +405,17 @@ Item {
         root.trayVisible = true;
     }
 
+    // The session actions, shared by the Power overlay and the OmniMenu
+    // Power tile. Order matters: the overlay binds 1-5 to it. No hibernate:
+    // the only swap is zram, which does not survive power-off.
+    readonly property var powerActions: [
+        { glyph: "󰐥", label: "SHUTDOWN", cmd: "systemctl poweroff" },
+        { glyph: "󰜉", label: "REBOOT",   cmd: "systemctl reboot" },
+        { glyph: "󰗽", label: "LOGOUT",   cmd: "zanken-system-logout" },
+        { glyph: "󰤄", label: "SUSPEND",  cmd: "systemctl suspend" },
+        { glyph: "󰌾", label: "LOCK",     cmd: "zanken-system-lock" }
+    ]
+
     function openPower() {
         root.closeAllCards();
         root.powerVisible = true;
@@ -848,6 +859,10 @@ Item {
     readonly property int screenshotsPerPage: 12
     property var screenshotFiles: []
     property int selectedScreenshot: -1
+    // True while the OmniMenu Screenshots tile shows the grid, so the page
+    // slice (and its thumbnails) exists outside the popup too.
+    property bool screenshotsEmbedded: false
+    readonly property bool screenshotsShown: screenshotsVisible || screenshotsEmbedded
 
     function openScreenshots() {
         root.screenshotPage = 0;
@@ -904,10 +919,10 @@ Item {
         return parts[parts.length - 1];
     }
 
-    // Empty slice while the popup is hidden so the Repeater delegates'
+    // Empty slice while no grid is shown so the Repeater delegates'
     // Image bindings drop their sources and stop holding decoded thumbs.
     readonly property var visibleScreenshots: {
-        if (!root.screenshotsVisible) return [];
+        if (!root.screenshotsShown) return [];
         const start = root.screenshotPage * root.screenshotsPerPage;
         return root.screenshotFiles.slice(start, start + root.screenshotsPerPage);
     }
@@ -926,6 +941,8 @@ Item {
     readonly property int videosPerPage: 12
     property var videoFiles: []
     property int selectedVideo: -1
+    property bool videosEmbedded: false
+    readonly property bool videosShown: videosVisible || videosEmbedded
 
     function openVideos() {
         root.videoPage = 0;
@@ -1002,7 +1019,7 @@ Item {
     }
 
     readonly property var visibleVideos: {
-        if (!root.videosVisible) return [];
+        if (!root.videosShown) return [];
         const start = root.videoPage * root.videosPerPage;
         return root.videoFiles.slice(start, start + root.videosPerPage);
     }
@@ -1279,12 +1296,14 @@ Item {
     }
 
     // ---------- Display probe ----------
+    // `niri msg --json outputs` is an object keyed by output name, and
+    // current_mode is an index into modes (refresh_rate in mHz).
     Process {
         id: displayProbe
         running: false
         command: ["bash", "-c",
             "m=$(niri msg --json outputs 2>/dev/null"
-            + " | jq -r '.[0] | [.name,(\"\\(.logical.width)x\\(.logical.height)\"),(.current_mode.refresh_rate / 1000 | tostring),(.logical.scale | tostring)] | join(\"|\")' 2>/dev/null);"
+            + " | jq -r '[.[]][0] | [.name,(\"\\(.logical.width)x\\(.logical.height)\"),(.modes[.current_mode].refresh_rate / 1000 | round | tostring),(.logical.scale | tostring)] | join(\"|\")' 2>/dev/null);"
             + " b=$(brightnessctl get 2>/dev/null);"
             + " mb=$(brightnessctl max 2>/dev/null);"
             + " pct=100;"

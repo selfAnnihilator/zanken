@@ -1,61 +1,60 @@
 import QtQuick
 
-// Screenshots detail — recent thumbs (4-column grid). Keyboard:
-// arrows move through the grid, Enter copies to clipboard, Shift+Enter
-// opens in the default viewer. Index 0 is the CAPTURE button.
+// Screenshots — the one body shared by the bar's Screenshots popup and the
+// OmniMenu Screenshots tile: a paged 4×3 grid of recent captures.
+// Paging and selection live on the navbar (screenshotPage,
+// selectedScreenshot), so both views agree.
+//
+// Mouse: click opens, right-click copies. Keyboard: arrows (or hjkl) move,
+// N/P page, Enter/O opens, C copies, S takes a new screenshot.
 Item {
     id: body
-    required property var root
-    required property var nav
+    required property var root   // colours / fonts (Navbar or OmniMenu)
+    required property var nav    // screenshot state and actions (Navbar)
     width: parent ? parent.width : 0
 
     signal close()
 
+    // False inside the popup (the popup's own visibility drives the grid);
+    // true in OmniMenu, where this body raises navbar.screenshotsEmbedded.
+    property bool embedded: true
+
     implicitHeight: col.implicitHeight + 8
-    readonly property int cols: 4
-    readonly property real cellW: Math.max(60, (col.width - (cols - 1) * 8) / cols)
-    readonly property real cellH: cellW * 0.62
 
-    Component.onCompleted: if (body.nav) body.nav.refreshScreenshots()
+    function reset() {
+        body.nav.screenshotPage = 0;
+        body.nav.selectedScreenshot = 0;
+        body.nav.refreshScreenshots();
+    }
+    Component.onCompleted: if (body.embedded) { body.nav.screenshotsEmbedded = true; body.reset(); }
+    Component.onDestruction: if (body.embedded && body.nav) body.nav.screenshotsEmbedded = false
 
-    property int kbdIndex: 1   // 0 = CAPTURE, 1..N = thumbs
-    readonly property var _items: body.nav ? body.nav.screenshotFiles : []
-    readonly property int _kbdMax: 1 + _items.length
+    function openEntry(e) {
+        if (!e) return;
+        body.nav.run("xdg-open " + JSON.stringify(e.path));
+        body.close();
+    }
+    function capture() {
+        body.close();
+        body.nav.run("zanken-capture-screenshot");
+    }
 
     function kbdHandle(event) {
+        const r = body.nav;
         const k = event.key;
-        const n = body._kbdMax;
-        if (n === 0) return false;
-        if (k === Qt.Key_Left) {
-            if (body.kbdIndex > 1) body.kbdIndex = Math.max(1, body.kbdIndex - 1);
-            else if (body.kbdIndex === 1) body.kbdIndex = 0;
-            return true;
-        }
-        if (k === Qt.Key_Right || k === Qt.Key_Tab) {
-            body.kbdIndex = Math.min(n - 1, body.kbdIndex + 1);
-            return true;
-        }
-        if (k === Qt.Key_Up) {
-            if (body.kbdIndex === 0) return true;
-            const newIdx = body.kbdIndex - body.cols;
-            body.kbdIndex = newIdx >= 1 ? newIdx : 0;
-            return true;
-        }
-        if (k === Qt.Key_Down) {
-            body.kbdIndex = Math.min(n - 1, body.kbdIndex + (body.kbdIndex === 0 ? 1 : body.cols));
-            return true;
-        }
-        if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) {
-            if (body.kbdIndex === 0) {
-                if (body.nav) body.nav.run("zanken-capture-screenshot");
-                body.close();
-                return true;
-            }
-            const it = body._items[body.kbdIndex - 1];
-            if (it && body.nav) body.nav.copyScreenshotToClipboard(it.path);
-            return true;
-        }
-        return false;
+        if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_Tab) r.moveScreenshotSelection(1);
+        else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Backtab) r.moveScreenshotSelection(-1);
+        else if (k === Qt.Key_Down || k === Qt.Key_J) r.moveScreenshotRow(1);
+        else if (k === Qt.Key_Up || k === Qt.Key_K) r.moveScreenshotRow(-1);
+        else if (k === Qt.Key_N || k === Qt.Key_PageDown) r.pageScreenshots(1);
+        else if (k === Qt.Key_P || k === Qt.Key_PageUp) r.pageScreenshots(-1);
+        else if (k === Qt.Key_O || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
+            body.openEntry(r.selectedScreenshotEntry);
+        else if (k === Qt.Key_C) { if (r.selectedScreenshotEntry) r.copyScreenshotToClipboard(r.selectedScreenshotEntry.path); }
+        else if (k === Qt.Key_S) body.capture();
+        else if (k === Qt.Key_R) r.refreshScreenshots();
+        else return false;
+        return true;
     }
 
     Column {
@@ -63,18 +62,18 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.topMargin: 6
-        spacing: 10
+        spacing: 12
 
+        // Toolbar: where you are, paging, refresh, capture.
         Item {
             width: parent.width
-            height: 24
+            height: 28
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: body.nav
-                      ? body.nav.screenshotFiles.length + " RECENT"
-                      : "—"
+                text: body.nav.screenshotFiles.length === 0 ? "NO RECENT CAPTURES"
+                      : "PAGE " + (body.nav.screenshotPage + 1) + " / " + body.nav.screenshotPageCount
+                        + "  ·  " + body.nav.screenshotFiles.length + " TOTAL"
                 color: body.root.inkDeep
                 font.family: body.root.mono
                 font.pixelSize: 10
@@ -83,103 +82,129 @@ Item {
             Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
-                QuickButton {
+                spacing: 12
+                CalendarChevron {
+                    anchors.verticalCenter: parent.verticalCenter
                     root: body.root
-                    glyph: ""
+                    text: "‹"
+                    opacity: body.nav.screenshotPage > 0 ? 1.0 : 0.3
+                    onTriggered: body.nav.pageScreenshots(-1)
+                }
+                CalendarChevron {
+                    anchors.verticalCenter: parent.verticalCenter
+                    root: body.root
+                    text: body.nav.icoRefresh
+                    restColor: body.root.inkDeep
+                    font.pixelSize: 18
+                    onTriggered: body.nav.refreshScreenshots()
+                }
+                CalendarChevron {
+                    anchors.verticalCenter: parent.verticalCenter
+                    root: body.root
+                    text: "›"
+                    opacity: body.nav.screenshotPage < body.nav.screenshotPageCount - 1 ? 1.0 : 0.3
+                    onTriggered: body.nav.pageScreenshots(1)
+                }
+                QuickButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    root: body.root
                     label: "CAPTURE"
-                    selected: body.kbdIndex === 0
-                    onClicked: {
-                        if (body.nav) body.nav.run("zanken-capture-screenshot");
-                        body.close();
-                    }
+                    onClicked: body.capture()
                 }
             }
         }
 
-        Grid {
+        Text {
             width: parent.width
-            columns: body.cols
-            rowSpacing: 8
-            columnSpacing: 8
+            height: 200
+            visible: body.nav.screenshotFiles.length === 0
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: "~/Pictures/Screenshots/screenshot-*.png"
+            color: body.root.inkDeep
+            font.family: body.root.mono
+            font.pixelSize: 11
+            font.letterSpacing: 2
+            opacity: 0.6
+        }
+
+        Grid {
+            columns: 4
+            rowSpacing: 6
+            columnSpacing: 6
+            width: parent.width
+            visible: body.nav.screenshotFiles.length > 0
+
             Repeater {
-                model: body._items
-                delegate: Rectangle {
-                    required property var modelData
+                // A full page of slots regardless of fill, so the grid keeps
+                // its shape on a partial last page.
+                model: body.nav.screenshotsPerPage
+                delegate: Item {
+                    id: shotCell
                     required property int index
-                    readonly property bool kbdFocused: body.kbdIndex === (index + 1)
-                    width: body.cellW
-                    height: body.cellH
-                    radius: body.root.cornerRadius
-                    color: Qt.rgba(body.root.ink.r, body.root.ink.g, body.root.ink.b, 0.05)
-                    border.color: kbdFocused || shotMouse.containsMouse ? body.root.seal : body.root.sep
-                    border.width: kbdFocused ? 2 : 1
-                    clip: true
-                    Behavior on border.color { ColorAnimation { duration: 120 } }
-                    Behavior on border.width { NumberAnimation { duration: 120 } }
+                    readonly property var entry: body.nav.visibleScreenshots[index] || null
+                    readonly property bool filled: entry !== null
+                    readonly property bool isSelected: filled && body.nav.selectedScreenshot === index
+                    readonly property bool justCopied: filled && body.nav.copiedPath === entry.path
+
+                    width: (col.width - 18) / 4
+                    height: width * 9 / 16
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Qt.rgba(body.root.ink.r, body.root.ink.g, body.root.ink.b, shotCell.filled ? 0.04 : 0.02)
+                        border.color: shotCell.isSelected ? body.root.seal : body.root.sep
+                        border.width: shotCell.isSelected ? 2 : 1
+                        antialiasing: true
+                    }
 
                     Image {
                         anchors.fill: parent
                         anchors.margins: 1
-                        source: "file://" + modelData.path
+                        visible: shotCell.filled
+                        // visibleScreenshots is empty while no grid is shown,
+                        // so the pixmap cache drops decoded thumbs then.
+                        source: shotCell.filled ? "file://" + shotCell.entry.path : ""
+                        sourceSize.width: 256
+                        sourceSize.height: 144
                         fillMode: Image.PreserveAspectCrop
-                        smooth: true
                         asynchronous: true
                         cache: true
-                        sourceSize.width: 320
-                        sourceSize.height: 200
-                    }
-                    Text {
-                        anchors.bottom: parent.bottom
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.margins: 4
-                        text: modelData.label
-                        // theme.ink with theme.paper outline keeps the
-                        // caption legible whether the user's theme is
-                        // dark (light text + dark halo) or light (dark
-                        // text + light halo) — the outline is what makes
-                        // it pop against arbitrary thumbnail content.
-                        color: body.root.ink
-                        elide: Text.ElideRight
-                        font.family: body.root.mono
-                        font.pixelSize: 8
-                        font.letterSpacing: 1
-                        style: Text.Outline
-                        styleColor: body.root.paper
+                        clip: true
+                        opacity: shotMouse.containsMouse || shotCell.isSelected ? 1.0 : 0.85
+                        Behavior on opacity { NumberAnimation { duration: 140 } }
                     }
 
-                    // Snap-in / fade-out COPIED overlay, driven by the same
-                    // `copiedPath` state the full ScreenshotsPopup uses, so
-                    // the ack reads consistently wherever the user copies.
-                    // copiedReset on the navbar clears the path after ~1.4s.
                     Rectangle {
-                        id: copyFlash
-                        readonly property bool justCopied:
-                            body.nav && body.nav.copiedPath === modelData.path
                         anchors.fill: parent
                         anchors.margins: 1
-                        radius: body.root.cornerRadius
-                        color: Qt.rgba(body.root.seal.r, body.root.seal.g, body.root.seal.b, 0.30)
+                        color: "transparent"
+                        border.color: body.root.seal
+                        border.width: shotMouse.containsMouse && !shotCell.isSelected ? 1 : 0
+                        visible: shotCell.filled
+                        antialiasing: true
+                    }
+
+                    // Snap-on / fade-out ack; the navbar's copiedReset clears
+                    // copiedPath after 1.4 s.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        color: Qt.rgba(body.root.seal.r, body.root.seal.g, body.root.seal.b, 0.28)
                         border.color: body.root.seal
                         border.width: 2
                         visible: opacity > 0.01
-                        opacity: justCopied ? 1 : 0
+                        opacity: shotCell.justCopied ? 1 : 0
                         antialiasing: true
                         Behavior on opacity {
                             NumberAnimation {
-                                duration: copyFlash.justCopied ? 80 : 600
-                                easing.type: copyFlash.justCopied ? Easing.OutQuad : Easing.InCubic
+                                duration: shotCell.justCopied ? 80 : 600
+                                easing.type: shotCell.justCopied ? Easing.OutQuad : Easing.InCubic
                             }
                         }
                         Text {
                             anchors.centerIn: parent
                             text: "COPIED"
-                            // 30% seal over the thumbnail leaves the
-                            // effective background dependent on the
-                            // image, so a theme.ink fill + theme.paper
-                            // outline guarantees contrast in both light
-                            // and dark themes.
                             color: body.root.ink
                             style: Text.Outline
                             styleColor: body.root.paper
@@ -193,32 +218,56 @@ Item {
                     MouseArea {
                         id: shotMouse
                         anchors.fill: parent
-                        hoverEnabled: true
+                        hoverEnabled: shotCell.filled
+                        enabled: shotCell.filled
                         cursorShape: Qt.PointingHandCursor
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onEntered: body.nav.selectedScreenshot = shotCell.index
                         onClicked: (e) => {
-                            if (!body.nav) return;
-                            body.kbdIndex = index + 1;
+                            body.nav.selectedScreenshot = shotCell.index;
                             if (e.button === Qt.RightButton)
-                                body.nav.run("xdg-open " + JSON.stringify(modelData.path));
+                                body.nav.copyScreenshotToClipboard(shotCell.entry.path);
                             else
-                                body.nav.copyScreenshotToClipboard(modelData.path);
+                                body.openEntry(shotCell.entry);
                         }
                     }
                 }
             }
         }
 
-        Text {
-            visible: body.nav && body.nav.screenshotFiles.length === 0
+        Rectangle {
             width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            text: "NO SCREENSHOTS YET"
-            color: body.root.inkDeep
-            font.family: body.root.mono
-            font.pixelSize: 10
-            font.letterSpacing: 2
-            opacity: 0.6
+            height: 1
+            color: body.root.sep
+            visible: body.nav.selectedScreenshotEntry !== null
+        }
+
+        Item {
+            width: parent.width
+            height: 22
+            visible: body.nav.selectedScreenshotEntry !== null
+
+            Text {
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                text: body.nav.selectedScreenshotEntry ? body.nav.selectedScreenshotEntry.label : ""
+                color: body.root.ink
+                font.family: body.root.mono
+                font.pixelSize: 11
+                font.letterSpacing: 2
+            }
+            Text {
+                readonly property bool copied: body.nav.copiedPath !== ""
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: copied ? "COPIED TO CLIPBOARD" : "RIGHT-CLICK OR C TO COPY"
+                color: copied ? body.root.seal : body.root.inkDeep
+                font.family: body.root.mono
+                font.pixelSize: 11
+                font.letterSpacing: 2
+                opacity: copied ? 1.0 : 0.7
+                Behavior on color { ColorAnimation { duration: 180 } }
+            }
         }
     }
 }

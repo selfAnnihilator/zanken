@@ -35,13 +35,7 @@ PanelWindow {
 
     property int kbdIndex: 0
 
-    readonly property var actions: [
-        { glyph: "󰐥", label: "SHUTDOWN", cmd: "systemctl poweroff" },
-        { glyph: "󰜉", label: "REBOOT",   cmd: "systemctl reboot"  },
-        { glyph: "󰗽", label: "LOGOUT",   cmd: "zanken-system-logout" },
-        { glyph: "󰤄", label: "SUSPEND",  cmd: "systemctl suspend" },
-        { glyph: "󰌾", label: "LOCK",     cmd: "zanken-system-lock" },
-    ]
+    readonly property var actions: root.powerActions
 
     function _fire(a) {
         root.powerVisible = false;

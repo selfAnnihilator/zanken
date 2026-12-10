@@ -1,9 +1,9 @@
 import QtQuick
 
-// Calendar detail — month grid + day detail. Keyboard: arrow keys move
-// the selected day across the grid (±1 within a row, ±7 between rows),
-// Page Up/Down jumps a month, Enter does nothing (selection is the
-// gesture itself).
+// Calendar — the one body shared by the bar's Calendar popup and the
+// OmniMenu Calendar tile: month grid + selected-day detail. Keyboard: arrow
+// keys move the selected day (±1 within a row, ±7 between rows), Page
+// Up/Down change month, Home returns to today.
 Item {
     id: body
     required property var root
@@ -13,6 +13,26 @@ Item {
     signal close()
 
     implicitHeight: col.implicitHeight + 8
+
+    // The popup puts month name and chevrons in its own header, and has
+    // room for larger day cells.
+    property bool showHeader: true
+    property bool large: false
+    readonly property int _cellH: body.large ? 34 : 30
+    readonly property int _dot: body.large ? 29 : 26
+
+    function shiftMonth(delta) {
+        if (!body.nav) return;
+        body.nav.calendarMonthOffset += delta;
+        body.nav.calendarTick++;
+        body.nav.selectedDay = 0;
+    }
+    function goToday() {
+        if (!body.nav) return;
+        body.nav.calendarMonthOffset = 0;
+        body.nav.calendarTick++;
+        body.nav.selectedDay = (new Date()).getDate();
+    }
 
     // selectedDay (1..31) lives on nav; kbdHandle moves it.
     function kbdHandle(event) {
@@ -42,19 +62,9 @@ Item {
             r.selectedDay = Math.min(days[days.length - 1], cur + 7);
             return true;
         }
-        if (k === Qt.Key_PageUp) {
-            r.calendarMonthOffset--; r.calendarTick++; r.selectedDay = 0;
-            return true;
-        }
-        if (k === Qt.Key_PageDown) {
-            r.calendarMonthOffset++; r.calendarTick++; r.selectedDay = 0;
-            return true;
-        }
-        if (k === Qt.Key_Home) {
-            r.calendarMonthOffset = 0; r.calendarTick++;
-            r.selectedDay = (new Date()).getDate();
-            return true;
-        }
+        if (k === Qt.Key_PageUp) { body.shiftMonth(-1); return true; }
+        if (k === Qt.Key_PageDown) { body.shiftMonth(1); return true; }
+        if (k === Qt.Key_Home) { body.goToday(); return true; }
         return false;
     }
 
@@ -67,6 +77,7 @@ Item {
         spacing: 10
 
         Item {
+            visible: body.showHeader
             width: parent.width
             height: 24
             Text {
@@ -87,39 +98,24 @@ Item {
                 CalendarChevron {
                     root: body.root
                     text: "‹"
-                    onTriggered: {
-                        if (!body.nav) return;
-                        body.nav.calendarMonthOffset--;
-                        body.nav.calendarTick++;
-                        body.nav.selectedDay = 0;
-                    }
+                    onTriggered: body.shiftMonth(-1)
                 }
                 CalendarChevron {
                     root: body.root
                     text: "•"
                     restColor: body.root.inkDeep
                     font.pixelSize: 19
-                    onTriggered: {
-                        if (!body.nav) return;
-                        body.nav.calendarMonthOffset = 0;
-                        body.nav.calendarTick++;
-                        body.nav.selectedDay = (new Date()).getDate();
-                    }
+                    onTriggered: body.goToday()
                 }
                 CalendarChevron {
                     root: body.root
                     text: "›"
-                    onTriggered: {
-                        if (!body.nav) return;
-                        body.nav.calendarMonthOffset++;
-                        body.nav.calendarTick++;
-                        body.nav.selectedDay = 0;
-                    }
+                    onTriggered: body.shiftMonth(1)
                 }
             }
         }
 
-        Rectangle { width: parent.width; height: 1; color: body.root.sep }
+        Rectangle { visible: body.showHeader; width: parent.width; height: 1; color: body.root.sep }
 
         Row {
             width: parent.width
@@ -155,7 +151,7 @@ Item {
                     required property var modelData
                     required property int index
                     width: parent.width / 7
-                    height: 30
+                    height: body._cellH
 
                     readonly property int  dayOfWeek: index % 7
                     readonly property bool isWeekend: dayOfWeek >= 5
@@ -174,21 +170,21 @@ Item {
 
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 26; height: 26; radius: 13
+                        width: body._dot; height: body._dot; radius: body._dot / 2
                         color: body.root.seal
                         visible: dayCell.isToday
                         antialiasing: true
                     }
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 26; height: 26; radius: 13
+                        width: body._dot; height: body._dot; radius: body._dot / 2
                         color: Qt.rgba(body.root.ink.r, body.root.ink.g, body.root.ink.b, 0.08)
                         visible: dayMouse.containsMouse && !dayCell.isToday && dayCell.isCurrentMonth
                         antialiasing: true
                     }
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 26; height: 26; radius: 13
+                        width: body._dot; height: body._dot; radius: body._dot / 2
                         color: "transparent"
                         border.color: body.root.seal
                         border.width: 1
@@ -201,7 +197,7 @@ Item {
                         color: dayCell.textColor
                         opacity: dayCell.isCurrentMonth ? 1.0 : 0.35
                         font.family: body.root.mono
-                        font.pixelSize: 13
+                        font.pixelSize: body.large ? 15 : 13
                         font.weight: dayCell.isToday ? Font.Medium : Font.Light
                     }
                     MouseArea {

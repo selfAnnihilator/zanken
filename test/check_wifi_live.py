@@ -30,7 +30,9 @@ with tempfile.TemporaryDirectory(prefix="zanken-wifi-check-") as directory:
   runtime.mkdir(mode=0o700)
   config = root / "shell"
   config.mkdir()
-  shutil.copy2(args.source / "WifiPopup.qml", config / "WifiPopup.qml")
+  # The popup is chrome around QuickWifiBody, which holds the real UI.
+  for name in ("WifiPopup.qml", "QuickWifiBody.qml", "QuickButton.qml"):
+    shutil.copy2(args.source / name, config / name)
   shutil.copy2(args.source / "ToggleSwitch.qml" if (args.source / "ToggleSwitch.qml").exists()
     else Path(__file__).resolve().parents[1] / "default/desktop/quickshell/ToggleSwitch.qml", config / "ToggleSwitch.qml")
   # Keep the real popup/delegates; replace only the compositor-owned surface.
@@ -41,6 +43,8 @@ Item {
   property real cardWidth: 400
   property string layerNamespace: ""
   property string footer: ""
+  property string title: ""
+  property string subtitle: ""
   property string anchorEdge: ""
   property real anchorBarX: 0
   property real anchorBarY: 0
@@ -64,6 +68,17 @@ ShellRoot {
     property color seal: "#df237f"
     property color sep: "#333333"
     property string mono: "monospace"
+    property color paper: "#111111"
+    property color fg: "#dddddd"
+    property color rowHi: "#222222"
+    property color rowSel: "#2a2a2a"
+    property color statusOk: "#7ad19a"
+    property color statusWarn: "#e8b966"
+    property color statusErr: "#e06c75"
+    property real cornerRadius: 0
+    property string icoRefresh: "r"
+    // Navbar gates the Wi-Fi probes on its feature switches (Modules.qml).
+    property var modules: ({ network: true })
     property string barEdge: "top"
     property real popupAnchorX: 0
     property real popupAnchorY: 0
@@ -73,6 +88,9 @@ ShellRoot {
     function anchorPopupTo(item) {}
     function run(command) { action.exec(["bash", "-c", command]); }
     Process { id: action }
+    // Wi-Fi events also re-run the bar's uplink probe, which lives outside
+    // the extracted section.
+    QtObject { id: netProbe; property bool running: false }
 %s
 %s
 %s

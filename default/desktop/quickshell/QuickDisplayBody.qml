@@ -1,10 +1,11 @@
 import QtQuick
 
-// Display detail — sliders + preset chips + monitor info + actions.
-// Reuses the navbar's existing displayRow state so the embedded panel
-// and the standalone popup track the same selection. Keyboard: up/down
-// (or Tab) moves through rows 0..6, left/right adjusts the slider /
-// cycles presets, Enter fires actions on the lower rows.
+// Display — the one body shared by the bar's Display popup and the
+// OmniMenu Display tile: sliders, preset chips, monitor info, actions.
+// Selection lives in the navbar's displayRow, so both track the same row.
+// Keyboard: ↑↓ (or j/k, Tab) move through rows 0..6, ←→ (h/l) adjust the
+// slider or cycle presets, Enter fires the row; 1-4 apply a preset,
+// R resets, B blanks, E edits the monitor config.
 Item {
     id: body
     required property var root
@@ -15,10 +16,33 @@ Item {
 
     implicitHeight: col.implicitHeight + 8
 
+    // The popup shows the same summary in its subtitle.
+    property bool showSummary: true
+
+    function _editMonitors() {
+        body.nav.run("zanken-launch-editor ~/.config/niri/config.kdl");
+        body.close();
+    }
+
     function kbdHandle(event) {
         if (!body.nav) return false;
         const r = body.nav;
-        const k = event.key;
+        let k = event.key;
+        if (k === Qt.Key_K) k = Qt.Key_Up;
+        else if (k === Qt.Key_J) k = Qt.Key_Down;
+        else if (k === Qt.Key_H) k = Qt.Key_Left;
+        else if (k === Qt.Key_L) k = Qt.Key_Right;
+        if (k >= Qt.Key_1 && k <= Qt.Key_4) {
+            const idx = k - Qt.Key_1;
+            if (idx < r.displayPresets.length) {
+                r.selectedPreset = idx;
+                r.applyPreset(r.displayPresets[idx]);
+            }
+            return true;
+        }
+        if (k === Qt.Key_R) { r.resetDisplay(); return true; }
+        if (k === Qt.Key_B) { r.blankScreen(); body.close(); return true; }
+        if (k === Qt.Key_E) { body._editMonitors(); return true; }
         if (k === Qt.Key_Up) {
             r.displayRow = Math.max(0, r.displayRow - 1);
             return true;
@@ -50,8 +74,7 @@ Item {
             if (r.displayRow === 3) {
                 r.applyPreset(r.displayPresets[r.selectedPreset]);
             } else if (r.displayRow === 4) {
-                r.run("zanken-launch-editor ~/.config/niri/config.kdl");
-                body.close();
+                body._editMonitors();
             } else if (r.displayRow === 5) {
                 r.blankScreen();
                 body.close();
@@ -72,6 +95,7 @@ Item {
         spacing: 10
 
         Text {
+            visible: body.showSummary
             text: body.nav
                   ? Math.round(body.nav.warmthK) + "K  ·  BR " + body.nav.brightnessPct
                     + "  ·  γ " + Math.round(body.nav.gammaPct)
@@ -174,8 +198,7 @@ Item {
                 onActivated: {
                     if (!body.nav) return;
                     body.nav.displayRow = 4;
-                    body.nav.run("zanken-launch-editor ~/.config/niri/config.kdl");
-                    body.close();
+                    body._editMonitors();
                 }
             }
             DisplayChip {

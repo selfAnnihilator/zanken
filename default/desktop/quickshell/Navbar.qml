@@ -164,6 +164,49 @@ Item {
 
     property bool powerVisible: false
 
+    // ---------- Usage logging (opt-in: `zanken usage on`)
+    // While the session's BASH_ENV points at Zanken's usage hook, each popup
+    // open (and OmniMenu use, via logUse) is appended to the same local log
+    // the hook writes, as "popup:<name>" or "omni:<title>". Entries are queued and flushed in one write so opening
+    // popups never spawns a process per click.
+    readonly property bool usageLogging: (Quickshell.env("BASH_ENV") || "").endsWith("/usage-hook")
+    property var usageQueue: []
+    function logUse(name) {
+        if (!root.usageLogging) return;
+        root.usageQueue.push(Math.floor(Date.now() / 1000) + "\t" + String(name).replace(/[\t\n]/g, " ") + "\ttop");
+        usageFlush.restart();
+    }
+    Timer {
+        id: usageFlush
+        interval: 5000
+        onTriggered: {
+            if (usageWriter.running || root.usageQueue.length === 0) { if (root.usageQueue.length) restart(); return; }
+            const lines = root.usageQueue.join("\n") + "\n";
+            root.usageQueue = [];
+            const dir = (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/zanken";
+            usageWriter.command = ["sh", "-c", 'mkdir -p "$1" && printf "%s" "$2" >> "$1/usage.log"', "sh", dir, lines];
+            usageWriter.running = true;
+        }
+    }
+    Process { id: usageWriter }
+    onWifiVisibleChanged:          if (wifiVisible) logUse("popup:wifi")
+    onBluetoothVisibleChanged:     if (bluetoothVisible) logUse("popup:bluetooth")
+    onAudioVisibleChanged:         if (audioVisible) logUse("popup:audio")
+    onAudioInputVisibleChanged:    if (audioInputVisible) logUse("popup:audio-input")
+    onMusicVisibleChanged:         if (musicVisible) logUse("popup:music")
+    onBatteryVisibleChanged:       if (batteryVisible) logUse("popup:battery")
+    onNotificationsVisibleChanged: if (notificationsVisible) logUse("popup:notifications")
+    onClipboardVisibleChanged:     if (clipboardVisible) logUse("popup:clipboard")
+    onTrayVisibleChanged:          if (trayVisible) logUse("popup:tray")
+    onPowerVisibleChanged:         if (powerVisible) logUse("popup:power")
+    onSystemVisibleChanged:        if (systemVisible) logUse("popup:system")
+    onScreenshotsVisibleChanged:   if (screenshotsVisible) logUse("popup:screenshots")
+    onVideosVisibleChanged:        if (videosVisible) logUse("popup:videos")
+    onAetherVisibleChanged:        if (aetherVisible) logUse("popup:aether")
+    onCalendarVisibleChanged:      if (calendarVisible) logUse("popup:calendar")
+    onDisplayVisibleChanged:       if (displayVisible) logUse("popup:display")
+    onWeatherVisibleChanged:       if (weatherVisible) logUse("popup:weather")
+
     property bool systemVisible: false
     property string sysHostname: ""
     property string sysOs:       ""

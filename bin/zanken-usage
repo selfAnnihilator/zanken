@@ -1,0 +1,143 @@
+#!/bin/bash
+
+# zanken:summary=Record which Zanken commands and shell popups you use, and report on it
+# zanken:args=[on|off|status|report [days]]
+# zanken:examples=zanken usage on | zanken usage report | zanken usage report 14
+
+# Logging is opt-in and local. `on` sets BASH_ENV for the next login, so every
+# zanken script records its own name (see default/bash/usage-hook) and the
+# Quickshell bar records popup opens; nothing leaves the machine.
+
+set -euo pipefail
+
+ZANKEN_PATH=${ZANKEN_PATH:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)}
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/zanken"
+LOG="$STATE_DIR/usage.log"
+ENV_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/zanken.usage.conf"
+HOOK="$ZANKEN_PATH/default/bash/usage-hook"
+
+usage() {
+  cat <<'USAGE'
+Usage: zanken usage [on|off|status|report [days]]
+
+  on      Start recording (takes effect from your next login).
+  off     Stop recording. The log is kept; delete it with rm if you like.
+  status  Show whether recording is on and how much has been collected.
+  report  Show what you used, most first, and what you never used.
+          Optionally limit to the last N days.
+USAGE
+}
+
+active_now() {
+  [[ ${BASH_ENV:-} == "$HOOK" ]]
+}
+
+case ${1:-status} in
+  on)
+    [[ -f $HOOK ]] || { echo "Missing usage hook: $HOOK" >&2; exit 1; }
+    mkdir -p "$STATE_DIR" "$(dirname "$ENV_FILE")"
+    touch "$LOG" && chmod 600 "$LOG"
+    printf '# Written by `zanken usage on`; remove with `zanken usage off`.\nBASH_ENV=%s\n' "$HOOK" >"$ENV_FILE"
+    systemctl --user set-environment BASH_ENV="$HOOK" 2>/dev/null || true
+    echo "Usage recording is on. It starts covering keybinds and the bar from your next login."
+    echo "Check progress with: zanken usage status"
+    ;;
+  off)
+    rm -f "$ENV_FILE"
+    systemctl --user unset-environment BASH_ENV 2>/dev/null || true
+    echo "Usage recording is off from your next login. The log is kept at $LOG."
+    ;;
+  status)
+    if [[ -f $ENV_FILE ]]; then
+      state="on"
+      active_now || state="on (from next login; this session is not recording yet)"
+    else
+      state="off"
+    fi
+    echo "Recording: $state"
+    if [[ -s $LOG ]]; then
+      first=$(head -n 1 "$LOG" | cut -f1)
+      echo "Collected: $(wc -l <"$LOG") entries since $(date -d "@$first" '+%Y-%m-%d')"
+    else
+      echo "Collected: nothing yet"
+    fi
+    ;;
+  report)
+    [[ -s $LOG ]] || { echo "Nothing recorded yet. Turn it on with: zanken usage on"; exit 0; }
+    days=${2:-0}
+    [[ $days =~ ^[0-9]+$ ]] || { usage >&2; exit 1; }
+    python3 -I - "$LOG" "$ZANKEN_PATH/bin" "$days" <<'PY'
+import collections, os, re, sys, time
+
+log, bindir, days = sys.argv[1], sys.argv[2], int(sys.argv[3])
+since = time.time() - days * 86400 if days else 0
+
+direct, internal, popups, omni = (collections.Counter() for _ in range(4))
+first = None
+with open(log, errors="replace") as fh:
+    for line in fh:
+        parts = line.rstrip("\n").split("\t")
+        if len(parts) != 3 or not parts[0].isdigit():
+            continue
+        ts, name, via = int(parts[0]), parts[1], parts[2]
+        if ts < since:
+            continue
+        first = ts if first is None else min(first, ts)
+        if name == "zanken":
+            continue              # the dispatcher; the command it ran is logged too
+        if name.startswith("popup:"):
+            popups[name[6:]] += 1
+        elif name.startswith("omni:"):
+            omni[name[5:]] += 1
+        elif via in ("top", "zanken"):
+            direct[name] += 1     # started by you (the dispatcher counts as you)
+        else:
+            internal[name] += 1   # run by another zanken script
+
+def meta(path):
+    out = {}
+    try:
+        with open(path, errors="replace") as fh:
+            for _, line in zip(range(15), fh):
+                m = re.match(r"\s*#\s*zanken:([\w-]+)=(.*)", line)
+                if m:
+                    out[m.group(1)] = m.group(2).strip()
+    except OSError:
+        pass
+    return out
+
+commands = {}
+for name in sorted(os.listdir(bindir)):
+    if name.startswith("zanken-") and os.path.isfile(os.path.join(bindir, name)):
+        commands[name] = meta(os.path.join(bindir, name))
+
+span = (time.time() - first) / 86400 if first else 0
+print(f"Usage over {span:.1f} days\n")
+
+def table(title, counter, limit=40):
+    if not counter:
+        return
+    print(title)
+    for name, n in counter.most_common(limit):
+        print(f"  {n:6}  {name}")
+    print()
+
+table("Commands you started", direct)
+table("Popups you opened", popups)
+table("OmniMenu entries you picked", omni, 25)
+table("Commands run by other commands", internal, 20)
+
+used = set(direct) | set(internal)
+unused = [c for c in commands if c not in used]
+visible = [c for c in unused if commands[c].get("hidden") != "true"]
+hidden = [c for c in unused if commands[c].get("hidden") == "true"]
+print(f"Never used: {len(visible)} commands (+{len(hidden)} internal helpers)")
+for c in visible:
+    print(f"  {c:40} {commands[c].get('summary', '')}")
+if span < 7:
+    print("\nLess than a week recorded: treat 'never used' as a first hint only.")
+PY
+    ;;
+  -h | --help) usage ;;
+  *) usage >&2; exit 1 ;;
+esac

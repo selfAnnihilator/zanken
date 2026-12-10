@@ -1,6 +1,6 @@
 # All Commands
 
-272 public commands generated from CLI metadata.
+273 public commands generated from CLI metadata.
 
 | Command | Description |
 |---------|-------------|
@@ -255,6 +255,7 @@
 | `zanken-update-system-pkgs` | Update system packages with pacman |
 | `zanken-update-time` | Restart system time synchronization |
 | `zanken-update` | Update the installed Zanken desktop release |
+| `zanken-usage` | Record which Zanken commands and shell popups you use, and report on it |
 | `zanken-version-branch` | Print the source Git branch, independently of installed release mode |
 | `zanken-version-channel` | Print the installed release mode or unmanaged |
 | `zanken-version-pkgs` | Print when system packages were last upgraded |

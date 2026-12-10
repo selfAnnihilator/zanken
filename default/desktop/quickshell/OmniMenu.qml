@@ -361,6 +361,7 @@ Item {
         root.selectedIndex = 0;
         root.categoryFilter = "";
         root.visible_ = true;
+        if (root.navbar) root.navbar.logUse("popup:omnimenu");
         navbarApps.probe();
         Qt.callLater(function() { if (root.visible_) card.forceActiveFocus(); });
     }
@@ -430,6 +431,7 @@ Item {
             root.selectedIndex = 0;
             return;
         }
+        if (root.navbar) root.navbar.logUse("omni:" + (item.title || item.id || "?"));
         // Process kill — refresh stays in-mode so you can chain kills.
         if (item.isProcess) {
             processes.killPid(item.pid, false);

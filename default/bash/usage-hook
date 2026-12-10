@@ -1,0 +1,25 @@
+# Zanken usage logging. Sourced by every non-interactive bash in the session
+# through BASH_ENV while `zanken usage on` is active, so it must stay tiny:
+# for anything that is not a zanken script it does one `case` and returns.
+#
+# Each zanken script appends: <epoch> <TAB> <command> <TAB> <caller>
+# caller is "top" when a person started it (keybind, bar, menu, terminal) and
+# the parent zanken script's name when one script runs another, so a report
+# can tell real use from internal plumbing.
+
+case ${0##*/} in
+  zanken | zanken-*)
+    __zanken_usage_via=top
+    if [[ -r /proc/$PPID/cmdline ]]; then
+      mapfile -d '' -t -n 3 __zanken_usage_parent </proc/$PPID/cmdline 2>/dev/null
+      for __zanken_usage_arg in "${__zanken_usage_parent[@]}"; do
+        case ${__zanken_usage_arg##*/} in
+          zanken | zanken-*) __zanken_usage_via=${__zanken_usage_arg##*/}; break ;;
+        esac
+      done
+    fi
+    printf '%(%s)T\t%s\t%s\n' -1 "${0##*/}" "$__zanken_usage_via" \
+      >>"${XDG_STATE_HOME:-$HOME/.local/state}/zanken/usage.log" 2>/dev/null
+    unset __zanken_usage_via __zanken_usage_parent __zanken_usage_arg
+    ;;
+esac

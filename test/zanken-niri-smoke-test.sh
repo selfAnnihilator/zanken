@@ -202,7 +202,7 @@ fi
 if rg -Uq '(?s)onRevealedChanged:.{0,300}forceActiveFocus' "$ROOT/default/desktop/quickshell/ClipboardPopup.qml"; then
   fail "opening clipboard does not focus its search field"
 fi
-rg -Uq '(?s)id: zankenModule.{0,500}if \(bar\.root\.systemVisible\)' "$ROOT/default/desktop/quickshell/Bar.qml" || fail "system button toggles its open card"
+rg -Uq '(?s)id: zankenModule.{0,500}if \(bar\.root\.cardsVisible\)' "$ROOT/default/desktop/quickshell/Bar.qml" || fail "bar logo toggles the cards list"
 pass "bar cards keep a single popup open at a time"
 
 rg -Fq 'actionsSupported: true' "$ROOT/default/desktop/quickshell/Navbar.qml" || fail "notification server advertises notification actions"

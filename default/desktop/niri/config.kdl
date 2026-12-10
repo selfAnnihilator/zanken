@@ -176,6 +176,12 @@ binds {
     // Power menu
     Mod+Escape { spawn "qs" "-c" "zanken" "ipc" "call" "power" "toggle"; }
 
+    // Cards without a bar icon (also listed under the bar logo).
+    Mod+Alt+Z { spawn "qs" "-c" "zanken" "ipc" "call" "cards" "toggle"; }
+    Mod+Alt+I { spawn "qs" "-c" "zanken" "ipc" "call" "screenshots" "toggle"; }
+    Mod+Alt+M { spawn "qs" "-c" "zanken" "ipc" "call" "videos" "toggle"; }
+    Mod+Alt+B { spawn "qs" "-c" "zanken" "ipc" "call" "display" "toggle"; }
+
     // Calculator
     XF86Calculator { spawn "gnome-calculator"; }
 

@@ -138,6 +138,7 @@ Item {
     property Item calendarAnchorItem:   null
     property Item weatherAnchorItem:   null
     property Item displayAnchorItem:   null
+    property Item cardsAnchorItem:     null
     property Item wifiAnchorItem:      null
     property Item bluetoothAnchorItem: null
     property Item audioAnchorItem:    null
@@ -203,6 +204,7 @@ Item {
     onClipboardVisibleChanged: if (clipboardVisible) { if (!modules.clipboard) clipboardVisible = false; else logUse("popup:clipboard"); }
     onTrayVisibleChanged: if (trayVisible) { if (!modules.tray) trayVisible = false; else logUse("popup:tray"); }
     onPowerVisibleChanged: if (powerVisible) { if (!modules.power) powerVisible = false; else logUse("popup:power"); }
+    onCardsVisibleChanged: if (cardsVisible) logUse("popup:cards");
     onSystemVisibleChanged: if (systemVisible) { if (!modules.system) systemVisible = false; else logUse("popup:system"); }
     onScreenshotsVisibleChanged: if (screenshotsVisible) { if (!modules.screenshots) screenshotsVisible = false; else logUse("popup:screenshots"); }
     onVideosVisibleChanged: if (videosVisible) { if (!modules.videos) videosVisible = false; else logUse("popup:videos"); }
@@ -212,6 +214,30 @@ Item {
     onWeatherVisibleChanged: if (weatherVisible) { if (!modules.weather) weatherVisible = false; else logUse("popup:weather"); }
 
     property bool systemVisible: false
+
+    // ---------- Cards list (the bar logo) ----------
+    // Every card the bar has no icon of its own for, in one menu under the
+    // logo. `keys` mirrors the niri binds in default/desktop/niri/config.kdl.
+    property bool cardsVisible: false
+    readonly property var hiddenCards: [
+        { module: "system",      glyph: "󰋊", label: "SYSTEM",      sub: "CPU · memory · disk · uptime", keys: "",            open: "openSystem" },
+        { module: "display",     glyph: "󰍹", label: "DISPLAY",     sub: "warmth · brightness · gamma",  keys: "SUPER ALT B", open: "openDisplay" },
+        { module: "screenshots", glyph: "󰄀", label: "SCREENSHOTS", sub: "recent captures",              keys: "SUPER ALT I", open: "openScreenshots" },
+        { module: "videos",      glyph: "󰟞", label: "VIDEOS",      sub: "recent recordings",            keys: "SUPER ALT M", open: "openVideos" },
+        { module: "power",       glyph: "󰐥", label: "POWER",       sub: "lock · suspend · reboot · off", keys: "SUPER ESC",  open: "openPower" },
+        { module: "aether",      glyph: "󰏘", label: "AETHER",      sub: "palettes · wallhaven",         keys: "",            open: "openAether" }
+    ]
+    readonly property var visibleCards: hiddenCards.filter(c => root.modules[c.module] !== false)
+    function openCards() {
+        root.closeAllCards();
+        if (root.cardsAnchorItem) root.anchorPopupTo(root.cardsAnchorItem);
+        root.cardsVisible = true;
+    }
+    // Opens a listed card where the list was: the anchor stays on the logo.
+    function openCard(card) {
+        root.cardsVisible = false;
+        if (card && typeof root[card.open] === "function") root[card.open]();
+    }
     property string sysHostname: ""
     property string sysOs:       ""
     property string sysKernel:   ""
@@ -865,6 +891,7 @@ Item {
     readonly property bool screenshotsShown: screenshotsVisible || screenshotsEmbedded
 
     function openScreenshots() {
+        root.closeAllCards();
         root.screenshotPage = 0;
         root.selectedScreenshot = 0;
         screenshotProbe.running = false;
@@ -945,6 +972,7 @@ Item {
     readonly property bool videosShown: videosVisible || videosEmbedded
 
     function openVideos() {
+        root.closeAllCards();
         root.videoPage = 0;
         root.selectedVideo = 0;
         videoProbe.running = false;
@@ -1054,6 +1082,7 @@ Item {
     }
 
     function openAether() {
+        root.closeAllCards();
         root.aetherQuery = "";
         root.selectedAether = 0;
         refreshAetherBlueprints();
@@ -1244,6 +1273,7 @@ Item {
     readonly property string ensureSunset: ""
 
     function openDisplay() {
+        root.closeAllCards();
         if (root.displayAnchorItem) root.anchorPopupTo(root.displayAnchorItem);
         displayProbe.running = true;
         root.displayRow = 0;
@@ -1426,6 +1456,11 @@ Item {
         root.trayVisible          = false;
         root.powerVisible         = false;
         root.systemVisible        = false;
+        root.screenshotsVisible   = false;
+        root.videosVisible        = false;
+        root.displayVisible       = false;
+        root.aetherVisible        = false;
+        root.cardsVisible         = false;
     }
 
     function openBattery() {
@@ -2664,6 +2699,7 @@ Item {
     BatteryPopup     { root: root }
     PowerPopup       { root: root }
     SystemPopup      { root: root }
+    CardsPopup       { root: root }
 
   IpcHandler {
     target: "vpn-status"
@@ -2820,6 +2856,15 @@ Item {
         }
         function open(): void  { root.openSystem(); }
         function close(): void { root.systemVisible = false; }
+    }
+
+    // Mod+Alt+Z: the cards list under the bar logo
+    IpcHandler {
+        target: "cards"
+        function toggle(): void {
+            if (root.cardsVisible) root.cardsVisible = false;
+            else root.openCards();
+        }
     }
 
     // Mod+Escape: power menu

@@ -298,19 +298,19 @@ PanelWindow {
 
             Module {
                 id: zankenModule
-                visible: bar.root.modules.system
                 root: bar.root
                 glyph: bar.root.icoZanken
-                tooltip: "System"
+                tooltip: "Cards"
                 color: bar.root.seal
                 fontFamily: bar.root.serif
                 fontSize: 14
                 onActivated: {
                     bar.root.anchorPopupTo(zankenModule);
-                    if (bar.root.systemVisible) bar.root.systemVisible = false;
-                    else bar.root.openSystem();
+                    if (bar.root.cardsVisible) bar.root.cardsVisible = false;
+                    else bar.root.openCards();
                 }
                 onRightActivated: bar.root.run("xdg-terminal-exec")
+                Component.onCompleted: bar.root.cardsAnchorItem = zankenModule
             }
 
             Separator { root: bar.root }

@@ -227,7 +227,8 @@ cmd_list() {
     s=$(toml_get zellij "$f"); s=${s:-$n}
     rows=$(jq -c --arg n "$n" --arg d "$(toml_get dir "$f")" --arg s "$s" --arg a "$(toml_get accent "$f")" \
       --arg st "$(zellij_state "$s")" --arg note "$(note_file "$n")" --argjson open "$open_names" \
-      '. + [{name: $n, dir: $d, zellij: $s, accent: $a, session: $st, note: $note,
+      --arg text "$(cat "$(note_file "$n")" 2>/dev/null || true)" \
+      '. + [{name: $n, dir: $d, zellij: $s, accent: $a, session: $st, note: $note, note_text: $text,
              open: ($open[$n] != null), focused: ($open[$n].focused // false)}]' <<<"$rows")
   done
   if $json; then echo "$rows"; return; fi

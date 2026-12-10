@@ -10,6 +10,7 @@ const themeCategory = "Themes";
 const lockThemeCategory = "Lock Theme";
 const keybindCategory = "Keybinds";
 const zellijCategory = "Zellij";
+const projectCategory = "Projects";
 
 // fd already respects .gitignore, the global ignore file, and skips
 // hidden files by default. These excludes catch build dirs that
@@ -85,6 +86,7 @@ const categoryNav = [
     { title: "Lock Theme", icon: "󰌾", category: "Browse", isCategory: true, target: lockThemeCategory, keywords: "lock theme qylock sddm lockscreen login pixel anime" },
     { title: "Keybindings", icon: "󰌌", category: "Browse", isCategory: true, target: keybindCategory,  keywords: "keybindings shortcuts hotkeys super niri binds reference cheatsheet" },
     { title: "Update",    icon: "󰚰", category: "Browse", isCategory: true, target: "Update",       keywords: "update sync zanken git pull upgrade packages install" },
+    { title: "Projects", icon: "󰉋", category: "Browse", isCategory: true, target: projectCategory, keywords: "projects workspace zellij session open save switch context" },
     { title: "Zellij Sessions", icon: "", category: "Browse", isCategory: true, target: zellijCategory, keywords: "zellij terminal workspace session picker switch attach restore" }
 ];
 

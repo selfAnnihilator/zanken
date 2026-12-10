@@ -85,6 +85,7 @@ Item {
     readonly property bool lockThemeMode: root.categoryFilter === Data.lockThemeCategory
     readonly property bool keybindMode:  root.categoryFilter === Data.keybindCategory
     readonly property bool zellijMode: root.categoryFilter === Data.zellijCategory
+    readonly property bool projectMode: root.categoryFilter === Data.projectCategory
     // Quick mode swaps the result list for a live-tile grid. Tiles bind
     // to nav telemetry for instantaneous state; clicking one drops an
     // expanded detail panel below the grid with that tile's adjustments.
@@ -367,11 +368,19 @@ Item {
         id: zellijSessions
         active: root.visible_ && root.zellijMode
     }
+    ProjectsSource {
+        id: projectsSrc
+        active: root.visible_ && root.projectMode
+    }
 
-    readonly property bool previewActive: root.fileMode || root.ghMode || root.procMode || root.themeMode
+    readonly property bool previewActive: root.fileMode || root.ghMode || root.procMode || root.themeMode || root.projectMode
     readonly property bool previewHasContent: {
         if (root.fileMode || root.ghMode)
             return root.previewPath !== "" || root.previewRepoUrl !== "";
+        if (root.projectMode) {
+            const p = root.filteredItems[root.selectedIndex];
+            return !!(p && p.isProject);
+        }
         if (root.procMode) return processes.previewPid !== "";
         if (root.themeMode) {
             const it = root.filteredItems[root.selectedIndex];
@@ -472,6 +481,22 @@ Item {
         }
         // Keybind reference — read-only, just close.
         if (item.isKeybind) { root.close(); return; }
+        // Projects: detached so the terminal "open" launches outlives us;
+        // the outcome of a save (or a failed open) comes back as a toast.
+        if (item.isProject) {
+            Quickshell.execDetached(["sh", "-c",
+                'out=$(zanken-project open "$1" 2>&1) || notify-send -a Projects "Project" "$out"',
+                "sh", item.projectName]);
+            root.close();
+            return;
+        }
+        if (item.isProjectSave) {
+            Quickshell.execDetached(["sh", "-c",
+                'out=$(zanken-project save ${1:+"$1"} 2>&1); notify-send -a Projects "Project" "$out"',
+                "sh", item.projectName]);
+            root.close();
+            return;
+        }
         if (item.isZellijSession) {
             // A forked Process child inherits pipes that close when its
             // parent exits; Foot can then die on its first stderr write.
@@ -554,6 +579,13 @@ Item {
         // did the filtering, so we just pass their results through.
         if (root.fileMode) return root.fileItems;
         if (root.ghMode)   return root.ghItems;
+        if (root.projectMode) {
+            if (!projectsSrc.loaded) return [];
+            const qt = root.queryTokens;
+            const hits = qt.length === 0 ? projectsSrc.items
+                : projectsSrc.items.filter(it => root.scoreItem(it, qt) > 0);
+            return hits.concat([projectsSrc.saveRow(root.query)]);
+        }
 
         const tokens = root.queryTokens;
         const filter = root.categoryFilter;
@@ -887,6 +919,10 @@ Item {
                                     const total = root.filteredItems.length;
                                     return total + " SESSION" + (total === 1 ? "" : "S");
                                 }
+                                if (root.projectMode) {
+                                    const total = projectsSrc.items.length;
+                                    return total + " PROJECT" + (total === 1 ? "" : "S");
+                                }
                                 if (!root.appsLoaded) return "LOADING APPS…";
                                 if (root.fileMode) {
                                     if (root.query.length === 0) return "TYPE TO SEARCH ~";
@@ -970,6 +1006,8 @@ Item {
                                 return "↑↓ / TAB  ·  ↵ OPEN  ·  ^S STAR  ·  ESC CLOSE";
                             if (root.zellijMode)
                                 return "↑↓ / TAB  ·  ↵ OPEN  ·  ESC CLOSE";
+                            if (root.projectMode)
+                                return "↑↓ / TAB  ·  ↵ OPEN  ·  TYPE A NAME TO SAVE  ·  ESC CLOSE";
                             let verb = "RUN";
                             if (root.fileMode)       verb = "OPEN FILE";
                             else if (root.ghMode)    verb = "OPEN";
@@ -1385,6 +1423,7 @@ Item {
                             if (root.lockThemeMode) return "Type to filter lock screen themes…";
                             if (root.keybindMode)   return "Type to search keybindings…";
                             if (root.zellijMode) return "Type to search sessions…";
+                            if (root.projectMode) return "Type to search projects, or a name to save this workspace…";
                             return "Type to search apps, themes, settings…";
                         }
                         color: root.query.length === 0 ? root.inkDeep : root.ink
@@ -1497,7 +1536,9 @@ Item {
 
                                 readonly property string iconUrl: root.resolveIconUrl(row.modelData.rawIcon)
                                 readonly property bool hasImageIcon: appImg.status === Image.Ready && iconUrl !== ""
-                                readonly property color tint: row.isSelected ? root.seal : root.inkDeep
+                                readonly property color tint: row.modelData.iconColor
+                                    ? row.modelData.iconColor
+                                    : row.isSelected ? root.seal : root.inkDeep
 
                                 Text {
                                     anchors.centerIn: parent
@@ -1628,6 +1669,7 @@ Item {
                                 if (root.histMode) return "NO HISTORY YET";
                                 if (root.procMode)  return processes.running ? "LOADING…" : "NO PROCESSES";
                                 if (root.themeMode) return themes.loaded ? "NO THEMES MATCH" : "LOADING THEMES…";
+                                if (root.projectMode) return projectsSrc.error || "LOADING PROJECTS…";
                                 if (root.zellijMode) {
                                     if (zellijSessions.error) return zellijSessions.error;
                                     if (!zellijSessions.loaded) return "LOADING SESSIONS…";
@@ -1672,6 +1714,7 @@ Item {
                                 if (root.ghMode) return root.previewRepo;
                                 if (root.procMode) return it ? it.title : "";
                                 if (root.themeMode) return it ? it.title : "";
+                                if (root.projectMode) return it && it.isProject ? it.title.toUpperCase() : "";
                                 return root.previewPath ? Data.basename(root.previewPath) : "";
                             }
                             color: root.ink
@@ -1695,6 +1738,9 @@ Item {
                                 if (root.procMode) return it ? ("pid " + (it.pid || "") + "  ·  ↵ kills (SIGTERM)") : "";
                                 if (root.themeMode) return it
                                     ? (it.isActive ? "ACTIVE  ·  ↵ reapplies" : "↵ applies theme")
+                                    : "";
+                                if (root.projectMode) return it && it.isProject
+                                    ? it.projectDir + "  ·  zellij " + it.projectSession
                                     : "";
                                 return root.previewPath ? Data.tildify(Data.dirname(root.previewPath), root.homeDir) : "";
                             }
@@ -1732,6 +1778,7 @@ Item {
                                     if (root.ghMode)    return "SELECT A REPO";
                                     if (root.procMode)  return "SELECT A PROCESS";
                                     if (root.themeMode) return "SELECT A THEME";
+                                    if (root.projectMode) return "SAVES THE FOCUSED WORKSPACE";
                                     return root.query.length === 0 ? "PREVIEW APPEARS HERE" : "SELECT A FILE";
                                 }
                                 color: root.inkDeep
@@ -1788,6 +1835,27 @@ Item {
                                 anchors.fill: parent
                                 visible: root.ghMode && root.previewRepoUrl !== ""
                                 text: root.previewReadme
+                                color: root.ink
+                                font.family: root.mono
+                                font.pixelSize: 10
+                                lineHeight: 1.3
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                maximumLineCount: Math.max(1, Math.floor(previewBody.height / 13))
+                            }
+
+                            // Project note (~/.config/zanken/projects/<name>.md).
+                            Text {
+                                anchors.fill: parent
+                                visible: root.projectMode
+                                text: {
+                                    const it = root.filteredItems[root.selectedIndex];
+                                    if (!it || !it.isProject) return "";
+                                    const body = it.projectNote.replace(/^# .*\n*/, "").trim();
+                                    return body !== "" ? body
+                                        : "No notes yet.\n\nWrite them in ~/.config/zanken/projects/" + it.projectName + ".md";
+                                }
                                 color: root.ink
                                 font.family: root.mono
                                 font.pixelSize: 10
@@ -1893,6 +1961,8 @@ Item {
                             if (it.isLockTheme) return "↵ qylock-theme-set " + (it.themeName || "");
                             if (it.isKeybind)   return "󰌌 " + it.title;
                             if (it.isZellijSession) return "↵ " + it.category;
+                            if (it.isProject) return "↵ zanken project open " + it.projectName;
+                            if (it.isProjectSave) return "↵ zanken project save " + it.projectName;
                             return "$ " + it.exec;
                         }
                         color: root.inkDeep

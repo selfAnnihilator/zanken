@@ -140,6 +140,7 @@ binds {
     Mod+T { spawn "foot"; }
     Mod+Alt+Return { spawn "zanken-launch-terminal-zellij" "--new"; }
     Mod+S { spawn "zanken-menu-zellij"; }
+    Mod+P { spawn "qs" "-c" "zanken" "ipc" "call" "palette" "openCategory" "Projects"; }
 
     // Browser / file manager / editor
     Mod+Shift+Return { spawn "zanken-launch-browser"; }

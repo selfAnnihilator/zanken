@@ -268,6 +268,33 @@ CardWindow {
             currentIndex: aetherPopup.root.selectedAether
             boundsBehavior: Flickable.StopAtBounds
 
+            // Nothing saved yet: say what a blueprint is and where to get one.
+            Column {
+                visible: !aetherPopup.root.aetherLoading && aetherPopup.root.aetherBlueprints.length === 0
+                y: 110
+                width: aetherList.width
+                spacing: 8
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "NO SAVED BLUEPRINTS"
+                    color: aetherPopup.root.ink
+                    font.family: aetherPopup.root.mono
+                    font.pixelSize: 11
+                    font.letterSpacing: 2
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: "Blueprints are palettes you save in the Aether app (OPEN GUI).\nTo theme from a wallpaper now, use WALLHAVEN or RANDOM REGEN."
+                    color: aetherPopup.root.inkDeep
+                    font.family: aetherPopup.root.mono
+                    font.pixelSize: 9
+                    lineHeight: 1.3
+                }
+            }
+
             delegate: Item {
                 id: aeRow
                 required property var modelData

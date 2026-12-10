@@ -217,6 +217,20 @@ Item {
             width: parent.width
             spacing: 8
 
+            Text {
+                visible: body.nav && body.nav.aetherBlueprints.length === 0
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                topPadding: 8
+                bottomPadding: 8
+                text: "NO SAVED BLUEPRINTS · save palettes in the Aether app, or use WALLHAVEN / RANDOM"
+                color: body.root.inkDeep
+                font.family: body.root.mono
+                font.pixelSize: 9
+                font.letterSpacing: 1
+            }
+
             Repeater {
                 model: body._bps
                 delegate: Rectangle {

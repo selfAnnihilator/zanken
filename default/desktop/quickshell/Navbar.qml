@@ -1815,6 +1815,20 @@ Item {
             // A name appears when a project is saved or opened: re-read them.
             root.loadProjects();
         }
+        root._releaseEmptyProjects(list);
+    }
+
+    // niri keeps a named workspace even when empty. Once a project's
+    // workspace has no windows and is not focused (all closed, then moved
+    // away), drop its name so niri removes it like any empty workspace.
+    // The focused one is left alone: "zanken project open" names a
+    // workspace a moment before its terminal appears.
+    function _releaseEmptyProjects(list) {
+        for (const w of (list || Object.values(root._wsById))) {
+            if (w.name && root.projectAccents[w.name] !== undefined
+                    && w.active_window_id === null && !w.is_focused)
+                Quickshell.execDetached(["niri", "msg", "action", "unset-workspace-name", w.name]);
+        }
     }
 
     // ---------- Projects (zanken project) ----------
@@ -1838,7 +1852,10 @@ Item {
                     if (m[1] === "name") { name = m[2]; acc[name] = ""; }
                     else if (name && /^#[0-9a-fA-F]{6}$/.test(m[2])) acc[name] = m[2];
                 }
-                if (JSON.stringify(acc) !== JSON.stringify(root.projectAccents)) root.projectAccents = acc;
+                if (JSON.stringify(acc) !== JSON.stringify(root.projectAccents)) {
+                    root.projectAccents = acc;
+                    root._releaseEmptyProjects(null);
+                }
             }
         }
     }
@@ -1854,6 +1871,10 @@ Item {
                     const byId = {};
                     for (const w of ev.WorkspacesChanged.workspaces) byId[w.id] = w;
                     root._wsById = byId;
+                } else if (ev.WorkspaceActiveWindowChanged) {
+                    const w = root._wsById[ev.WorkspaceActiveWindowChanged.workspace_id];
+                    if (!w) return;
+                    w.active_window_id = ev.WorkspaceActiveWindowChanged.active_window_id;
                 } else if (ev.WorkspaceActivated) {
                     const act = ev.WorkspaceActivated;
                     const byId = root._wsById;

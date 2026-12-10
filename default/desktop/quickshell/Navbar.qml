@@ -2142,17 +2142,18 @@ Item {
     Process {
         id: audioSinksProbe
         running: false
-        // Tracks the Audio top-level section AND the Sinks subsection
+        // Tracks the Audio top-level section AND the Sinks subsection (`sect`; `sub`
+        // is an awk builtin, and using it as a variable broke this parser)
         // separately so we don't pick up Sources, Filters, or Video's
         // Sinks. Section header lines start with `├─` or `└─`; the Audio
         // section ends at the next top-level label (Video / Settings).
         command: ["bash", "-c",
             "wpctl status 2>/dev/null | awk '"
-            + "  /^Audio$/                                    {sec=\"audio\"; sub=\"\"; next}"
-            + "  /^[A-Z][a-zA-Z]+$/                           {sec=\"\";      sub=\"\"; next}"
-            + "  /^[[:space:]]*[├└]─[[:space:]]*Sinks:/       {sub=\"sinks\"; next}"
-            + "  /^[[:space:]]*[├└]─/                          {sub=\"\";      next}"
-            + "  sec==\"audio\" && sub==\"sinks\" {"
+            + "  /^Audio$/                                    {sec=\"audio\"; sect=\"\"; next}"
+            + "  /^[A-Z][a-zA-Z]+$/                           {sec=\"\";      sect=\"\"; next}"
+            + "  /^[[:space:]]*[├└]─[[:space:]]*Sinks:/       {sect=\"sinks\"; next}"
+            + "  /^[[:space:]]*[├└]─/                          {sect=\"\";      next}"
+            + "  sec==\"audio\" && sect==\"sinks\" {"
             + "    star=(index($0,\"*\")>0 && index($0,\"*\")<index($0,\".\")) ? 1 : 0;"
             + "    line=$0;"
             + "    sub(/^[ │├─└*]+/, \"\", line);"

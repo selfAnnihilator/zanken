@@ -28,6 +28,7 @@ docker-compose
 dosfstools
 dotnet-runtime-9.0
 dust
+earlyoom
 evince
 exfatprogs
 expac

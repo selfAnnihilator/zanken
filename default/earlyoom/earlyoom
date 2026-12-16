@@ -1,0 +1,11 @@
+# Zanken: earlyoom closes one program when memory runs out, before the
+# desktop freezes. The only swap is zram (compressed RAM), so swap filling up
+# never helps: act on free RAM alone (-s 100 ignores swap).
+#
+# -m 5        act when less than 5% of RAM is available
+# --prefer    browser tabs and Windows games go first
+# --avoid     never the compositor, bar, audio, terminal or session plumbing
+#
+# systemd splits $EARLYOOM_ARGS on spaces and keeps quotes literally, so the
+# patterns below must have no quotes and no spaces (a dot stands for a space).
+EARLYOOM_ARGS="-m 5 -s 100 -r 0 --prefer ^(Isolated.Web.Co|Web.Content|WebExtensions|.*[.]exe|wine.*)$ --avoid ^(niri|quickshell|qs|Xwayland|xwayland-satell|pipewire|pipewire-pulse|wireplumber|systemd|systemd-.*|dbus-broker.*|uwsm|alacritty|zellij|sshd|sudo|pacman)$"

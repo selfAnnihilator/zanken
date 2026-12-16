@@ -122,12 +122,21 @@ def table(title, counter, limit=40):
         print(f"  {n:6}  {name}")
     print()
 
+# Timers and bar polls also run with no zanken parent, so they look "started
+# by you". Nobody starts a command by hand more than ~100 times a day: move
+# anything above that into its own section so it does not drown real use.
+background = collections.Counter()
+for name, n in list(direct.items()):
+    if span and n / max(span, 1) > 100:
+        background[name] = direct.pop(name)
+
 table("Commands you started", direct)
 table("Popups you opened", popups)
 table("OmniMenu entries you picked", omni, 25)
 table("Commands run by other commands", internal, 20)
+table("Background jobs (timers and bar polls, not counted as use)", background)
 
-used = set(direct) | set(internal)
+used = set(direct) | set(internal) | set(background)
 unused = [c for c in commands if c not in used]
 visible = [c for c in unused if commands[c].get("hidden") != "true"]
 hidden = [c for c in unused if commands[c].get("hidden") == "true"]

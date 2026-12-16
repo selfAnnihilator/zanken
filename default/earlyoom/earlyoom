@@ -8,4 +8,4 @@
 #
 # systemd splits $EARLYOOM_ARGS on spaces and keeps quotes literally, so the
 # patterns below must have no quotes and no spaces (a dot stands for a space).
-EARLYOOM_ARGS="-m 5 -s 100 -r 0 --prefer ^(Isolated.Web.Co|Web.Content|WebExtensions|.*[.]exe|wine.*)$ --avoid ^(niri|quickshell|qs|Xwayland|xwayland-satell|pipewire|pipewire-pulse|wireplumber|systemd|systemd-.*|dbus-broker.*|uwsm|alacritty|zellij|sshd|sudo|pacman)$"
+EARLYOOM_ARGS="-m 5 -s 100 -r 0 --prefer ^(Isolated.Web.Co|Web.Content|WebExtensions|.*[.]exe|wine.*)$ --avoid ^(niri|quickshell|qs|Xwayland|xwayland-satell|pipewire|pipewire-pulse|wireplumber|systemd|systemd-.*|dbus-broker.*|uwsm|alacritty|foot|ghostty|kitty|zellij|sshd|sudo|pacman)$"

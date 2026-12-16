@@ -79,7 +79,7 @@ HOME="$first_run_home" ZANKEN_PATH="$ROOT" PATH="$first_run_bin:$PATH" FAKE_BASH
 rg -Fxq '/usr/bin/rm -f /etc/sudoers.d/first-run' "$sudo_log" || fail "successful first-run removes its privilege file"
 pass "first-run privileges are narrow and failure-safe"
 
-navbar="$ROOT/default/desktop/quickshell/Navbar.qml"
+navbar="$ROOT/default/desktop/quickshell/NetworkService.qml"
 rg -Fq 'const command = ["nmcli", "--wait", "25", "device", "wifi", "connect", ssid];' "$navbar" || fail "Wi-Fi connect uses direct argv"
 rg -Fq 'wifiForgetProc.command = ["nmcli", "connection", "delete"].concat(profiles.map(p => p.uuid));' "$navbar" || fail "Wi-Fi forget uses direct argv"
 if rg -q 'safeSsid|safePass' "$navbar"; then

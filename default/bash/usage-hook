@@ -19,7 +19,7 @@ case ${0##*/} in
       done
     fi
     printf '%(%s)T\t%s\t%s\n' -1 "${0##*/}" "$__zanken_usage_via" \
-      >>"${XDG_STATE_HOME:-$HOME/.local/state}/zanken/usage.log" 2>/dev/null
+      2>/dev/null >>"${XDG_STATE_HOME:-$HOME/.local/state}/zanken/usage.log"
     unset __zanken_usage_via __zanken_usage_parent __zanken_usage_arg
     ;;
 esac

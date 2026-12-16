@@ -45,8 +45,13 @@ PanelWindow {
             const r = tooltipOverlay.root;
             if (r.barEdge === "left")  return r.barHeight + gap;
             if (r.barEdge === "right") return parent.width - r.barHeight - width - gap;
+            // Top/bottom bar: the pointer sits on the icon centre and its arrow hangs down-right
+            // over a centred tip, hiding it. Put the tip to the left of the pointer; if there's
+            // no room, clear the arrow on the right instead.
             const center = r.tooltipBarX;
-            return Math.max(4, Math.min(parent.width - width - 4, center - width / 2));
+            const left = center - width - 6;
+            if (left >= 4) return left;
+            return Math.min(parent.width - width - 4, center + 22);
         }
         y: {
             const r = tooltipOverlay.root;

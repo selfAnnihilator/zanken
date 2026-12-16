@@ -1,5 +1,9 @@
 import QtQuick
 
+// Notification centre: newest first, one tile per notification. Each tile says
+// where it came from (app, or "from phone" for KDE Connect, whose summary is
+// the phone app's name) and shows the message itself, not a squeezed preview.
+// Repeats of the same message collapse into one tile with a count.
 CardWindow {
     id: notifPopup
     required property var root
@@ -16,86 +20,83 @@ CardWindow {
     anchorBarX: root.popupAnchorX
     anchorBarY: root.popupAnchorY
 
-    property var collapsedSources: ({})
-    property var expandedSources: ({})
     property var selectedItem: null
+    property var openBodies: ({})
+    property bool showAll: false
+    readonly property int pageSize: 8
 
-    function sourceKey(item) {
-        return item && item.appName ? item.appName : "SYSTEM";
+    function isPhone(item) { return /^kde ?connect$/i.test((item && item.appName) || ""); }
+    function clean(text) { return (text || "").replace(/^[ \t]+/gm, "").replace(/[ \t]{2,}/g, " ").trim(); }
+
+    // What the top line of a tile says: the app the message is from.
+    function sourceName(item) {
+        if (isPhone(item)) return clean(item.summary) || "Phone";
+        return item.appName || "System";
+    }
+    // The bold line: phone notifications put the app in the summary, so their
+    // headline is the body's first line instead (when it has more than one).
+    function headline(item) {
+        if (!isPhone(item)) return clean(item.summary);
+        const body = clean(item.body);
+        const cut = body.indexOf("\n");
+        return cut > 0 ? body.slice(0, cut) : "";
+    }
+    function message(item) {
+        if (!isPhone(item)) return clean(item.body);
+        const body = clean(item.body);
+        const cut = body.indexOf("\n");
+        return cut > 0 ? body.slice(cut + 1).trim() : body;
     }
 
-    function notificationGroups() {
+    function tileKey(item) { return (item.appName || "") + "\u0001" + (item.summary || "") + "\u0001" + (item.body || ""); }
+
+    // Newest first; identical messages merge into the newest copy.
+    readonly property var tiles: {
+        const out = [];
         const byKey = {};
-        const ordered = [];
         for (let i = root.cardItems.length - 1; i >= 0; i--) {
             const item = root.cardItems[i];
-            const key = sourceKey(item);
-            if (!byKey[key]) {
-                byKey[key] = { key: key, name: item.appName || "SYSTEM", items: [] };
-                ordered.push(byKey[key]);
-            }
-            byKey[key].items.push(item);
+            const key = tileKey(item);
+            if (byKey[key]) { byKey[key].items.push(item); continue; }
+            byKey[key] = { key: key, item: item, items: [item] };
+            out.push(byKey[key]);
         }
-        return ordered;
+        return out;
+    }
+    readonly property var shownTiles: showAll ? tiles : tiles.slice(0, pageSize)
+
+    onRevealedChanged: if (!revealed) { showAll = false; selectedItem = null; }
+
+    function dismissTile(tile) {
+        const items = tile.items.slice();
+        for (let i = 0; i < items.length; i++) root.removeFromCard(items[i]);
     }
 
-    readonly property var groups: notificationGroups()
-
-    function setSourceCollapsed(key, collapsed) {
+    function isBodyOpen(tile) { return openBodies[tile.key] === true; }
+    function toggleBody(tile) {
         const next = {};
-        for (const existing in collapsedSources) next[existing] = collapsedSources[existing];
-        next[key] = collapsed;
-        collapsedSources = next;
-    }
-
-    function setSourceExpanded(key, expanded) {
-        const next = {};
-        for (const existing in expandedSources) next[existing] = expandedSources[existing];
-        next[key] = expanded;
-        expandedSources = next;
-    }
-
-    function isSourceCollapsed(key) { return collapsedSources[key] === true; }
-    function isSourceExpanded(key) { return expandedSources[key] === true; }
-
-    function visibleItems(group) {
-        if (!group || !group.items) return [];
-        if (isSourceCollapsed(group.key)) return group.items.slice(0, 1);
-        return isSourceExpanded(group.key) ? group.items : group.items.slice(0, 2);
+        for (const k in openBodies) next[k] = openBodies[k];
+        next[tile.key] = !next[tile.key];
+        openBodies = next;
     }
 
     function relativeTime(timestamp) {
         if (!timestamp) return "";
         const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-        if (seconds < 60) return "NOW";
-        if (seconds < 3600) return Math.floor(seconds / 60) + "M";
-        if (seconds < 86400) return Math.floor(seconds / 3600) + "H";
-        return Math.floor(seconds / 86400) + "D";
-    }
-
-    function isFailure(item) {
-        const message = ((item && item.summary) || "") + " " + ((item && item.body) || "");
-        return /\b(failed|failure|error|unable)\b/i.test(message);
-    }
-
-    function orderedItems() {
-        const items = [];
-        for (let i = 0; i < groups.length; i++) {
-            for (let j = 0; j < groups[i].items.length; j++) items.push(groups[i].items[j]);
-        }
-        return items;
+        if (seconds < 60) return "now";
+        if (seconds < 3600) return Math.floor(seconds / 60) + "m";
+        if (seconds < 86400) return Math.floor(seconds / 3600) + "h";
+        return Math.floor(seconds / 86400) + "d";
     }
 
     function focusRelative(step) {
-        const items = orderedItems();
-        if (items.length === 0) return;
-        let index = items.indexOf(selectedItem);
+        const list = shownTiles;
+        if (list.length === 0) return;
+        let index = -1;
+        for (let i = 0; i < list.length; i++) if (list[i].item === selectedItem) index = i;
         if (index < 0) index = step > 0 ? -1 : 0;
-        index = (index + step + items.length) % items.length;
-        selectedItem = items[index];
-        const key = sourceKey(selectedItem);
-        setSourceCollapsed(key, false);
-        setSourceExpanded(key, true);
+        index = (index + step + list.length) % list.length;
+        selectedItem = list[index].item;
     }
 
     onDismiss: root.notificationsVisible = false
@@ -103,523 +104,386 @@ CardWindow {
     onKeyPressed: function(e) {
         if (e.key === Qt.Key_Escape) {
             root.notificationsVisible = false;
-            e.accepted = true;
-            return;
-        }
-        if (e.key === Qt.Key_Backspace) {
+        } else if (e.key === Qt.Key_Backspace) {
             root.dismissAllNotifications();
-            e.accepted = true;
-            return;
-        }
-        if (e.key === Qt.Key_Down) {
+        } else if (e.key === Qt.Key_Down) {
             focusRelative(1);
-            e.accepted = true;
-            return;
-        }
-        if (e.key === Qt.Key_Up) {
+        } else if (e.key === Qt.Key_Up) {
             focusRelative(-1);
-            e.accepted = true;
-            return;
-        }
-        if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+        } else if (e.key === Qt.Key_Delete) {
+            for (let i = 0; i < shownTiles.length; i++)
+                if (shownTiles[i].item === selectedItem) { dismissTile(shownTiles[i]); break; }
+        } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
             const notification = selectedItem && selectedItem.notif;
             const defaultAction = root.notificationDefaultAction(notification);
             if (defaultAction) root.invokeNotificationAction(notification, defaultAction);
-            e.accepted = true;
+        } else {
+            return;
         }
+        e.accepted = true;
     }
 
     Column {
         width: parent.width
-        spacing: 0
+        spacing: 12
 
+        // ---- header: title, count, controls
         Item {
             width: parent.width
-            height: 32
+            height: 28
 
             Text {
+                id: headTitle
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: String.fromCodePoint(0xf0f3)
+                text: "Notifications"
                 color: root.ink
                 font.family: root.mono
-                font.pixelSize: 16
-            }
-
-            Text {
-                anchors { left: parent.left; leftMargin: 27; verticalCenter: parent.verticalCenter }
-                text: "NOTIFICATIONS"
-                color: root.ink
-                font.family: root.mono
-                font.pixelSize: 13
-                font.letterSpacing: 2.6
-                font.weight: Font.Medium
-            }
-
-            Text {
-                anchors { right: dndControl.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                visible: root.notificationCount > 0
-                text: root.notificationCount
-                color: root.seal
-                font.family: root.mono
-                font.pixelSize: 11
-                font.letterSpacing: 1
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
             }
 
             Rectangle {
-                id: dndControl
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: 58
-                height: 22
-                color: dndMouse.containsMouse ? Qt.alpha(root.seal, 0.14) : "transparent"
-                border.color: root.doNotDisturb ? root.seal : root.sep
-                border.width: 1
-                radius: root.cornerRadius
-
+                visible: root.notificationCount > 0
+                anchors { left: headTitle.right; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                width: Math.max(20, countText.implicitWidth + 10)
+                height: 18
+                radius: root.cornerRadius > 0 ? 9 : 0
+                color: Qt.alpha(root.seal, 0.18)
                 Text {
+                    id: countText
                     anchors.centerIn: parent
-                    text: root.doNotDisturb ? "DND ON" : "DND"
-                    color: root.doNotDisturb ? root.seal : root.muted
+                    text: notifPopup.tiles.length
+                    color: root.seal
                     font.family: root.mono
-                    font.pixelSize: 8
-                    font.letterSpacing: 0.8
+                    font.pixelSize: 11
                 }
+            }
 
-                MouseArea {
-                    id: dndMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
+            Row {
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: 6
+
+                NotifButton {
+                    theme: root
+                    outlined: true
+                    label: root.doNotDisturb ? "Silenced" : "Silence"
+                    on: root.doNotDisturb
                     onClicked: root.doNotDisturb = !root.doNotDisturb
+                }
+                NotifButton {
+                    theme: root
+                    outlined: true
+                    visible: root.notificationCount > 0
+                    label: "Clear all"
+                    onClicked: root.dismissAllNotifications()
                 }
             }
         }
 
-        Rectangle {
+        // ---- empty state
+        Item {
+            visible: root.notificationCount === 0
             width: parent.width
-            height: 1
-            color: root.sep
+            height: 96
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 8
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: String.fromCodePoint(0xf009b)
+                    color: Qt.alpha(root.ink, 0.35)
+                    font.family: root.mono
+                    font.pixelSize: 26
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: root.doNotDisturb ? "Nothing new · pop-ups are silenced" : "You're all caught up"
+                    color: root.muted
+                    font.family: root.mono
+                    font.pixelSize: 12
+                }
+            }
         }
 
-        Item {
+        // ---- tiles
+        Flickable {
+            id: notifFlick
+            visible: root.notificationCount > 0
             width: parent.width
-            height: Math.min(notifFlick.contentHeight, 354)
+            height: Math.min(contentHeight, Math.max(360, notifPopup.height * 0.6))
+            contentHeight: tileColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
 
-            Flickable {
-                id: notifFlick
-                anchors.fill: parent
-                clip: true
-                contentHeight: root.notificationCount > 0 ? groupList.implicitHeight : 72
-                boundsBehavior: Flickable.StopAtBounds
+            Column {
+                id: tileColumn
+                width: notifFlick.width
+                spacing: 8
 
-                Item {
-                    visible: root.notificationCount === 0
-                    anchors.centerIn: parent
-                    width: parent.width
-                    height: 38
+                Repeater {
+                    model: notifPopup.shownTiles
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: String.fromCodePoint(0xf012c)
-                        color: root.seal
-                        font.family: root.mono
-                        font.pixelSize: 16
-                    }
-                    Text {
-                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 24 }
-                        text: "ALL CLEAR"
-                        color: root.muted
-                        font.family: root.mono
-                        font.pixelSize: 9
-                        font.letterSpacing: 1.4
-                    }
-                }
+                    delegate: Rectangle {
+                        id: tile
+                        required property var modelData
+                        readonly property var entry: modelData
+                        readonly property var item: entry.item
+                        readonly property var notification: item.notif
+                        readonly property var actions: root.notificationActions(notification)
+                        readonly property var defaultAction: root.notificationDefaultAction(notification)
+                        readonly property var buttonActions: actions.filter(a => a !== defaultAction)
+                        readonly property bool canOpen: defaultAction !== null
+                        readonly property bool canReply: notification && notification.hasInlineReply
+                        readonly property bool selected: notifPopup.selectedItem === item
+                        readonly property string headText: notifPopup.headline(item)
+                        readonly property string bodyText: notifPopup.message(item)
+                        property bool replyOpen: false
 
-                Column {
-                    id: groupList
-                    visible: root.notificationCount > 0
-                    width: parent.width
+                        width: tileColumn.width
+                        height: tileBody.implicitHeight + 24
+                        radius: root.cornerRadius
+                        color: tileMouse.containsMouse || selected ? Qt.alpha(root.ink, 0.085) : Qt.alpha(root.ink, 0.045)
+                        border.color: selected ? Qt.alpha(root.seal, 0.55) : "transparent"
+                        border.width: 1
 
-                    Repeater {
-                        model: notifPopup.groups
-
-                        delegate: Column {
-                            required property var modelData
-                            required property int index
-                            readonly property var group: modelData
-                            width: groupList.width
-                            spacing: 0
-
-                            Item {
-                                width: parent.width
-                                height: index > 0 ? 9 : 0
-                                Rectangle {
-                                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                                    height: 1
-                                    color: root.sep
-                                }
+                        MouseArea {
+                            id: tileMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: !tile.replyOpen
+                            cursorShape: tile.canOpen ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                notifPopup.selectedItem = tile.item;
+                                if (tile.canOpen) root.invokeNotificationAction(tile.notification, tile.defaultAction);
                             }
+                        }
 
+                        Column {
+                            id: tileBody
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                            spacing: 6
+
+                            // source line: avatar  App  · time            ×
                             Item {
                                 width: parent.width
-                                height: 29
+                                height: 20
 
-                                Text {
+                                Rectangle {
+                                    id: avatar
                                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                    text: group.name.toUpperCase()
-                                    color: root.seal
-                                    font.family: root.mono
-                                    font.pixelSize: 8
-                                    font.letterSpacing: 1.3
+                                    width: 20
+                                    height: 20
+                                    radius: root.cornerRadius > 0 ? 10 : 0
+                                    color: Qt.alpha(root.seal, 0.2)
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: notifPopup.sourceName(tile.item).charAt(0).toUpperCase()
+                                        color: root.seal
+                                        font.family: root.mono
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                    }
                                 }
 
                                 Text {
-                                    anchors { right: groupChevron.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                                    text: group.items.length
+                                    id: sourceText
+                                    anchors { left: avatar.right; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                                    width: Math.min(implicitWidth, parent.width - 150)
+                                    elide: Text.ElideRight
+                                    text: notifPopup.sourceName(tile.item)
+                                    textFormat: Text.PlainText
+                                    color: root.ink
+                                    font.family: root.mono
+                                    font.pixelSize: 12
+                                    font.weight: Font.Medium
+                                }
+
+                                Text {
+                                    anchors { left: sourceText.right; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                                    text: (notifPopup.isPhone(tile.item) ? "from phone · " : "")
+                                          + notifPopup.relativeTime(tile.item.time)
+                                          + (tile.entry.items.length > 1 ? " · ×" + tile.entry.items.length : "")
                                     color: root.muted
                                     font.family: root.mono
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                 }
 
                                 Text {
-                                    id: groupChevron
                                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                    text: notifPopup.isSourceCollapsed(group.key) ? "›" : "⌄"
-                                    color: groupMouse.containsMouse ? root.ink : root.muted
+                                    text: "×"
+                                    color: closeMouse.containsMouse ? root.seal : root.muted
+                                    opacity: tileMouse.containsMouse || closeMouse.containsMouse || tile.selected ? 1 : 0.4
                                     font.family: root.mono
-                                    font.pixelSize: 15
-                                }
-
-                                MouseArea {
-                                    id: groupMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: notifPopup.setSourceCollapsed(group.key, !notifPopup.isSourceCollapsed(group.key))
-                                }
-                            }
-
-                            Repeater {
-                                model: notifPopup.visibleItems(group)
-
-                                delegate: Item {
-                                    required property var modelData
-                                    readonly property var item: modelData
-                                    readonly property var notification: item.notif
-                                    readonly property var actions: root.notificationActions(notification)
-                                    readonly property var defaultAction: root.notificationDefaultAction(notification)
-                                    readonly property var primaryAction: defaultAction || (actions.length > 0 ? actions[0] : null)
-                                    readonly property var secondaryActions: defaultAction ? actions : actions.slice(1)
-                                    readonly property bool canOpen: defaultAction !== null
-                                    readonly property bool canReply: notification && notification.hasInlineReply
-                                    property bool replyOpen: false
-                                    width: groupList.width
-                                    implicitHeight: itemColumn.implicitHeight + 14
+                                    font.pixelSize: 18
 
                                     MouseArea {
-                                        id: itemMouse
+                                        id: closeMouse
                                         anchors.fill: parent
+                                        anchors.margins: -6
                                         hoverEnabled: true
-                                        enabled: canOpen && !replyOpen
-                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                        onClicked: root.invokeNotificationAction(notification, defaultAction)
-                                    }
-
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        color: itemMouse.containsMouse || notifPopup.selectedItem === item
-                                               ? Qt.alpha(root.paper, 0.08)
-                                               : "transparent"
-                                        radius: root.cornerRadius
-                                    }
-
-                                    Item {
-                                        id: dismissSlot
-                                        anchors { right: parent.right; top: parent.top; rightMargin: 2; topMargin: 7 }
-                                        width: 18
-                                        height: 20
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "×"
-                                            color: dismissMouse.containsMouse ? root.seal : root.muted
-                                            font.family: root.mono
-                                            font.pixelSize: 16
-                                            opacity: itemMouse.containsMouse || notifPopup.selectedItem === item || dismissMouse.containsMouse ? 1 : 0.45
-                                        }
-
-                                        MouseArea {
-                                            id: dismissMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.removeFromCard(item)
-                                        }
-                                    }
-
-                                    Text {
-                                        id: itemMeta
-                                        anchors { right: dismissSlot.left; top: parent.top; rightMargin: 6; topMargin: 10 }
-                                        text: notifPopup.isFailure(item) ? "FAILED" : notifPopup.relativeTime(item.time)
-                                        color: notifPopup.isFailure(item) ? root.seal : root.muted
-                                        font.family: root.mono
-                                        font.pixelSize: 8
-                                        font.letterSpacing: 0.8
-                                    }
-
-                                    Column {
-                                        id: itemColumn
-                                        anchors {
-                                            left: parent.left
-                                            right: itemMeta.left
-                                            top: parent.top
-                                            leftMargin: 4
-                                            rightMargin: 10
-                                            topMargin: 7
-                                        }
-                                        spacing: 3
-
-                                        Text {
-                                            width: parent.width
-                                            text: item.summary
-                                            textFormat: Text.PlainText
-                                            color: root.ink
-                                            font.family: root.mono
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            wrapMode: Text.WordWrap
-                                            maximumLineCount: 2
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            visible: item.body.length > 0
-                                            width: parent.width
-                                            text: item.body
-                                            textFormat: Text.PlainText
-                                            color: root.muted
-                                            font.family: root.mono
-                                            font.pixelSize: 10
-                                            wrapMode: Text.WordWrap
-                                            maximumLineCount: notifPopup.isFailure(item) ? 2 : 1
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Flow {
-                                            visible: primaryAction !== null || secondaryActions.length > 0 || canReply
-                                            width: parent.width
-                                            spacing: 5
-
-                                            Rectangle {
-                                                visible: primaryAction !== null
-                                                height: 22
-                                                width: primaryLabel.implicitWidth + 14
-                                                color: primaryMouse.containsMouse ? Qt.alpha(root.seal, 0.18) : Qt.alpha(root.paper, 0.08)
-                                                border.color: primaryMouse.containsMouse ? root.seal : root.sep
-                                                border.width: 1
-                                                radius: root.cornerRadius
-
-                                                Text {
-                                                    id: primaryLabel
-                                                    anchors.centerIn: parent
-                                                    text: primaryAction && primaryAction.text ? primaryAction.text.toUpperCase() : "OPEN"
-                                                    textFormat: Text.PlainText
-                                                    color: primaryMouse.containsMouse ? root.ink : root.muted
-                                                    font.family: root.mono
-                                                    font.pixelSize: 8
-                                                    font.letterSpacing: 0.7
-                                                }
-
-                                                MouseArea {
-                                                    id: primaryMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.invokeNotificationAction(notification, primaryAction)
-                                                }
-                                            }
-
-                                            Repeater {
-                                                model: secondaryActions
-                                                delegate: Text {
-                                                    required property var modelData
-                                                    height: 22
-                                                    width: implicitWidth + 6
-                                                    verticalAlignment: Text.AlignVCenter
-                                                    text: modelData.text.toUpperCase()
-                                                    textFormat: Text.PlainText
-                                                    color: secondaryMouse.containsMouse ? root.seal : root.muted
-                                                    font.family: root.mono
-                                                    font.pixelSize: 8
-                                                    font.letterSpacing: 0.7
-
-                                                    MouseArea {
-                                                        id: secondaryMouse
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onClicked: root.invokeNotificationAction(notification, modelData)
-                                                    }
-                                                }
-                                            }
-
-                                            Text {
-                                                visible: canReply && !replyOpen
-                                                height: 22
-                                                width: implicitWidth + 6
-                                                verticalAlignment: Text.AlignVCenter
-                                                text: "REPLY"
-                                                color: replyOpenMouse.containsMouse ? root.seal : root.muted
-                                                font.family: root.mono
-                                                font.pixelSize: 8
-                                                font.letterSpacing: 0.7
-
-                                                MouseArea {
-                                                    id: replyOpenMouse
-                                                    anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onClicked: {
-                                                        replyOpen = true;
-                                                        notifPopup.requestKeyboardFocus(replyInput);
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Rectangle {
-                                            visible: canReply && replyOpen
-                                            width: parent.width
-                                            height: 28
-                                            color: Qt.alpha(root.paper, 0.06)
-                                            border.color: replyInput.activeFocus ? root.seal : root.sep
-                                            border.width: 1
-                                            radius: root.cornerRadius
-
-                                            TextInput {
-                                                id: replyInput
-                                                anchors {
-                                                    left: parent.left
-                                                    right: sendReply.left
-                                                    verticalCenter: parent.verticalCenter
-                                                    leftMargin: 8
-                                                    rightMargin: 6
-                                                }
-                                                color: root.ink
-                                                font.family: root.mono
-                                                font.pixelSize: 10
-                                                clip: true
-                                                selectByMouse: true
-                                                focus: replyOpen
-                                                onActiveFocusChanged: if (activeFocus) notifPopup.requestKeyboardFocus(replyInput)
-                                                TapHandler {
-                                                    onTapped: notifPopup.requestKeyboardFocus(replyInput)
-                                                }
-                                                Keys.onReturnPressed: function(event) {
-                                                    if (root.sendNotificationReply(notification, replyInput.text)) event.accepted = true;
-                                                }
-
-                                                Text {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    visible: replyInput.text.length === 0
-                                                    text: (notification && notification.inlineReplyPlaceholder) || "REPLY"
-                                                    textFormat: Text.PlainText
-                                                    color: root.muted
-                                                    font: replyInput.font
-                                                    opacity: 0.7
-                                                }
-                                            }
-
-                                            Text {
-                                                id: sendReply
-                                                anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 8 }
-                                                text: "SEND"
-                                                color: replyMouse.containsMouse && replyInput.text.trim().length > 0 ? root.seal : root.muted
-                                                font.family: root.mono
-                                                font.pixelSize: 8
-                                                font.letterSpacing: 0.7
-                                                opacity: replyInput.text.trim().length > 0 ? 1 : 0.5
-
-                                                MouseArea {
-                                                    id: replyMouse
-                                                    anchors.fill: parent
-                                                    anchors.margins: -4
-                                                    hoverEnabled: true
-                                                    cursorShape: replyInput.text.trim().length > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                                    onClicked: root.sendNotificationReply(notification, replyInput.text)
-                                                }
-                                            }
-                                        }
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: notifPopup.dismissTile(tile.entry)
                                     }
                                 }
                             }
 
                             Text {
-                                visible: !notifPopup.isSourceCollapsed(group.key)
-                                         && !notifPopup.isSourceExpanded(group.key)
-                                         && group.items.length > 2
+                                visible: tile.headText.length > 0
                                 width: parent.width
-                                height: 27
-                                leftPadding: 4
-                                verticalAlignment: Text.AlignVCenter
-                                text: "SHOW " + (group.items.length - 2) + " MORE"
-                                color: moreMouse.containsMouse ? root.seal : root.muted
+                                text: tile.headText
+                                textFormat: Text.PlainText
+                                color: root.ink
                                 font.family: root.mono
-                                font.pixelSize: 8
-                                font.letterSpacing: 0.9
+                                font.pixelSize: 13
+                                font.bold: true
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                id: messageText
+                                visible: tile.bodyText.length > 0
+                                width: parent.width
+                                text: tile.bodyText
+                                textFormat: Text.PlainText
+                                color: Qt.alpha(root.ink, 0.78)
+                                font.family: root.mono
+                                font.pixelSize: 12
+                                lineHeight: 1.15
+                                wrapMode: Text.Wrap
+                                maximumLineCount: notifPopup.isBodyOpen(tile.entry) ? 200 : 3
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                visible: messageText.visible && (messageText.truncated || notifPopup.isBodyOpen(tile.entry))
+                                text: notifPopup.isBodyOpen(tile.entry) ? "Show less" : "Read all"
+                                color: readMouse.containsMouse ? root.seal : root.muted
+                                font.family: root.mono
+                                font.pixelSize: 11
+                                font.underline: true
 
                                 MouseArea {
-                                    id: moreMouse
+                                    id: readMouse
                                     anchors.fill: parent
+                                    anchors.margins: -4
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: notifPopup.setSourceExpanded(group.key, true)
+                                    onClicked: notifPopup.toggleBody(tile.entry)
+                                }
+                            }
+
+                            Flow {
+                                visible: tile.buttonActions.length > 0 || (tile.canReply && !tile.replyOpen)
+                                width: parent.width
+                                spacing: 6
+                                topPadding: 2
+
+                                Repeater {
+                                    model: tile.buttonActions
+                                    delegate: NotifButton {
+                                        theme: root
+                                        required property var modelData
+                                        label: modelData.text
+                                        onClicked: root.invokeNotificationAction(tile.notification, modelData)
+                                    }
+                                }
+
+                                NotifButton {
+                                    theme: root
+                                    visible: tile.canReply && !tile.replyOpen
+                                    label: "Reply"
+                                    onClicked: {
+                                        tile.replyOpen = true;
+                                        notifPopup.requestKeyboardFocus(replyInput);
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                visible: tile.canReply && tile.replyOpen
+                                width: parent.width
+                                height: 32
+                                radius: root.cornerRadius
+                                color: Qt.alpha(root.ink, 0.06)
+                                border.color: replyInput.activeFocus ? root.seal : Qt.alpha(root.ink, 0.14)
+                                border.width: 1
+
+                                TextInput {
+                                    id: replyInput
+                                    anchors {
+                                        left: parent.left
+                                        right: sendReply.left
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                        rightMargin: 8
+                                    }
+                                    color: root.ink
+                                    font.family: root.mono
+                                    font.pixelSize: 12
+                                    clip: true
+                                    selectByMouse: true
+                                    focus: tile.replyOpen
+                                    onActiveFocusChanged: if (activeFocus) notifPopup.requestKeyboardFocus(replyInput)
+                                    TapHandler { onTapped: notifPopup.requestKeyboardFocus(replyInput) }
+                                    Keys.onReturnPressed: function(event) {
+                                        if (root.sendNotificationReply(tile.notification, replyInput.text)) event.accepted = true;
+                                    }
+
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: replyInput.text.length === 0
+                                        text: (tile.notification && tile.notification.inlineReplyPlaceholder) || "Write a reply"
+                                        textFormat: Text.PlainText
+                                        color: root.muted
+                                        font: replyInput.font
+                                    }
+                                }
+
+                                Text {
+                                    id: sendReply
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 10 }
+                                    text: "Send"
+                                    color: replyInput.text.trim().length > 0 ? root.seal : root.muted
+                                    font.family: root.mono
+                                    font.pixelSize: 11
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.margins: -6
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.sendNotificationReply(tile.notification, replyInput.text)
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
-        }
 
-        Item {
-            width: parent.width
-            height: 31
-
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 1
-                color: root.sep
-                opacity: 0.6
-            }
-
-            Text {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: "ESC CLOSE"
-                color: root.inkDeep
-                font.family: root.mono
-                font.pixelSize: 8
-                font.letterSpacing: 1.1
-                opacity: 0.75
-            }
-
-            Text {
-                id: clearAll
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                visible: root.notificationCount > 0
-                text: "CLEAR ALL"
-                color: clearAllMouse.containsMouse ? root.seal : root.inkDeep
-                font.family: root.mono
-                font.pixelSize: 8
-                font.letterSpacing: 1.1
-                opacity: clearAllMouse.containsMouse ? 1 : 0.75
-
-                MouseArea {
-                    id: clearAllMouse
-                    anchors.fill: parent
-                    anchors.margins: -5
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.dismissAllNotifications()
+                // more than a page: reveal the rest
+                Rectangle {
+                    visible: !notifPopup.showAll && notifPopup.tiles.length > notifPopup.pageSize
+                    width: parent.width
+                    height: 32
+                    radius: root.cornerRadius
+                    color: moreMouse.containsMouse ? Qt.alpha(root.ink, 0.085) : "transparent"
+                    border.color: Qt.alpha(root.ink, 0.12)
+                    border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Show " + (notifPopup.tiles.length - notifPopup.pageSize) + " older"
+                        color: moreMouse.containsMouse ? root.ink : root.muted
+                        font.family: root.mono
+                        font.pixelSize: 11
+                    }
+                    MouseArea {
+                        id: moreMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: notifPopup.showAll = true
+                    }
                 }
             }
         }

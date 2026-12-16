@@ -127,6 +127,12 @@ window-rule {
 }
 
 window-rule {
+    match title="^Android Emulator [(]Zanken Share[)]$"
+    open-floating true
+    opacity 1.0
+}
+
+window-rule {
     match app-id="org.zanken.screensaver"
     open-fullscreen true
 }

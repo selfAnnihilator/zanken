@@ -1,0 +1,39 @@
+#!/bin/bash
+
+# zanken:summary=Open a widescreen share window for an Android emulator
+# zanken:name=android-emulator
+# zanken:args=[emulator-PORT]
+# zanken:examples=zanken capture android-emulator | zanken capture android-emulator emulator-5554
+
+if (( $# > 1 )) || { (( $# == 1 )) && [[ ! $1 =~ ^emulator-[0-9]+$ ]]; }; then
+  echo "Usage: zanken capture android-emulator [emulator-PORT]" >&2
+  exit 2
+fi
+
+if zanken-cmd-missing adb scrcpy; then
+  echo "Android emulator sharing requires adb and scrcpy." >&2
+  exit 1
+fi
+
+serial="${1:-}"
+if [[ -z $serial ]]; then
+  devices=$(adb devices) || exit 1
+  mapfile -t emulators < <(awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" { print $1 }' <<<"$devices")
+
+  case ${#emulators[@]} in
+    0)
+      echo "Start an Android emulator and wait for it to appear in adb devices." >&2
+      exit 1
+      ;;
+    1) serial="${emulators[0]}" ;;
+    *)
+      printf 'Choose an emulator with zanken capture android-emulator followed by its serial:\n' >&2
+      printf '  %s\n' "${emulators[@]}" >&2
+      exit 1
+      ;;
+  esac
+fi
+
+exec scrcpy --serial="$serial" --window-title="Android Emulator (Zanken Share)" \
+  --window-width=1280 --window-height=720 --no-window-aspect-ratio-lock \
+  --render-fit=letterbox --background-color="#000000" --no-audio

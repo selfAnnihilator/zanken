@@ -358,8 +358,8 @@ assert_file_contains "SDDM session launches Niri" "$desktop_file" "Exec=niri-ses
 assert_file_contains "SDDM session checks for Niri" "$desktop_file" "TryExec=niri"
 
 rg -q '^xdg-desktop-portal-gnome$' "$ROOT/install/zanken-base.packages" || fail "GNOME portal is installed"
-rg -Uq 'local target="portal"\n[[:space:]]*capture_args=\(-w portal\)' "$ROOT/bin/zanken-capture-screenrecording" || fail "Niri recording selects the portal backend"
-pass "Niri recording selects the GNOME portal backend"
+rg -Fq 'capture_args=(-w portal -restore-portal-session no)' "$ROOT/bin/zanken-capture-screenrecording" || fail "Niri recording opens a fresh portal picker"
+pass "Niri recording opens a fresh portal picker"
 
 rg -q '^STATE_FILE=' "$ROOT/bin/zanken-capture-screenrecording" || fail "recording state file is configured"
 rg -q 'write_recording_state "\$pid"' "$ROOT/bin/zanken-capture-screenrecording" || fail "recording publishes active state"

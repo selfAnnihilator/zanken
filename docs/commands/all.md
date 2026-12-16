@@ -1,6 +1,6 @@
 # All Commands
 
-276 public commands generated from CLI metadata.
+277 public commands generated from CLI metadata.
 
 | Command | Description |
 |---------|-------------|
@@ -19,8 +19,9 @@
 | `zanken-brightness-display` | Adjust brightness on the most likely display device. |
 | `zanken-brightness-keyboard-mute` | Set the mic-mute indicator LED on laptops that expose a platform::micmute LED node. |
 | `zanken-brightness-keyboard` | Adjust keyboard backlight brightness using available steps. |
+| `zanken-capture-android-emulator` | Open a widescreen share window for an Android emulator |
 | `zanken-capture-colorpicker` | Pick a screen color and copy its hex value |
-| `zanken-capture-screenrecording` | Start or stop screen recording |
+| `zanken-capture-screenrecording` | Choose a window or screen to record, or stop recording |
 | `zanken-capture-screenshot` | Take a screenshot |
 | `zanken-capture-text-extraction` | Extract text from a selected screen region |
 | `zanken-channel-set` | Switch the installed Zanken desktop release mode |

@@ -1,13 +1,13 @@
 #!/bin/bash
 
-# zanken:summary=Start or stop screen recording
+# zanken:summary=Choose a window or screen to record, or stop recording
 # zanken:group=capture
 # zanken:args=[--with-desktop-audio] [--with-microphone-audio] [--with-webcam] [--webcam-device=<device>] [--resolution=<size>] [--stop-recording]
 # zanken:examples=zanken screenrecord | zanken capture screenrecord --with-desktop-audio
 # zanken:aliases=zanken screenrecord
 #
-# Niri recordings use gpu-screen-recorder's xdg-desktop-portal backend. The
-# portal picker provides the output, region, and window selection UI.
+# Use the desktop portal so Niri can capture the selected window directly.
+# Open a fresh picker each time so an earlier screen choice is never reused.
 #
 # Env: OMARCHY_SCREENRECORD_DEBUG=true appends gpu-screen-recorder's stderr (and
 # the picker target it was launched with) to /tmp/zanken-screenrecord.log so
@@ -105,9 +105,8 @@ cleanup_webcam() {
 }
 
 start_screenrecording() {
-  local capture_args=()
+  local capture_args=(-w portal -restore-portal-session no)
   local target="portal"
-  capture_args=(-w portal)
   [[ -n $RESOLUTION ]] && capture_args+=(-s "$RESOLUTION")
 
   [[ $WEBCAM == "true" ]] && start_webcam_overlay

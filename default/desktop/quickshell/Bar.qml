@@ -187,11 +187,24 @@ PanelWindow {
         // GridLayout reserves room for it via an enlarged rightMargin when
         // visible so the icons stop short and don't overlap. Sits above
         // the GridLayout (same z trick the clockItem uses).
-        Item {
-            id: musicItem
-            visible: bar.root.isHorizontal && bar.root.musicTitle.length > 0
+        // Mic / camera in-use pill at the far right (right of the music pill).
+        // Hidden unless something is recording; the music pill and the
+        // GridLayout shift left by its width while it shows.
+        PrivacyIndicator {
+            id: privacyItem
+            root: bar.root
+            visible: bar.root.isHorizontal && active && bar.root.modules.privacy
             anchors.right: parent.right
             anchors.rightMargin: bar.cloudMode ? bar.cloudHAir + bar.cloudHPad : 10
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: -1
+        }
+
+        Item {
+            id: musicItem
+            visible: bar.root.isHorizontal && bar.root.musicTitle.length > 0 && bar.root.modules.music
+            anchors.right: privacyItem.visible ? privacyItem.left : parent.right
+            anchors.rightMargin: privacyItem.visible ? 6 : (bar.cloudMode ? bar.cloudHAir + bar.cloudHPad : 10)
             anchors.verticalCenter: parent.verticalCenter
             // Match the -1 optical lift applied to icons / clock so the
             // pill sits on the same baseline as the rest of the bar row.
@@ -278,7 +291,8 @@ PanelWindow {
             anchors.leftMargin:   bar.root.isHorizontal ? (bar.cloudMode ? bar.cloudHAir + bar.cloudHPad : 10) : 0
             anchors.rightMargin:  bar.root.isHorizontal
                                   ? ((bar.cloudMode ? bar.cloudHAir + bar.cloudHPad : 10)
-                                     + (musicItem.visible ? musicItem.width + 8 : 0))
+                                     + (musicItem.visible ? musicItem.width + 8 : 0)
+                                     + (privacyItem.visible ? privacyItem.width + (musicItem.visible ? 6 : 8) : 0))
                                   : 0
             anchors.topMargin:    bar.root.isHorizontal
                                   ? (bar.cloudMode

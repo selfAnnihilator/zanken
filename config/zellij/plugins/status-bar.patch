@@ -99,12 +99,10 @@
      tabs: Vec<TabInfo>,
      tip_name: String,
      mode_info: ModeInfo,
-@@ -88,6 +97,25 @@
-     pub char_right_separator: Style,
-     pub styled_text: Style,
+@@ -90,6 +99,25 @@
      pub suffix_separator: Style,
-+}
-+
+ }
+ 
 +// Foreground-only colors shared with the reference tab bar.
 +fn reference_color_elements() -> ColoredElements {
 +    let grey = Style::new().fg(ansi_term::Color::RGB(108, 112, 134));
@@ -122,9 +120,11 @@
 +        disabled: segment(grey, grey),
 +        superkey_prefix: text, superkey_suffix_separator: cyan,
 +    }
- }
- 
++}
++
  // I really hate this, but I can't come up with a good solution for this,
+ // we need different colors from palette for the default theme
+ // plus here we can add new sources in the future, like Theme
 @@ -231,6 +259,26 @@
  
  impl ZellijPlugin for State {
@@ -182,11 +182,10 @@
                  if mode_info.keybinds.is_empty() && !self.cached_keybinds.is_empty() {
                      mode_info.keybinds = self.cached_keybinds.clone();
                  } else if !mode_info.keybinds.is_empty() {
-@@ -277,6 +334,31 @@
-                     should_render = true;
+@@ -278,6 +335,31 @@
                  }
                  self.tabs = tabs;
-+            },
+             },
 +            Event::PaneUpdate(panes) if self.hide_when_locked && self.permissions_granted => {
 +                let own_id = get_plugin_ids().plugin_id;
 +                if panes.panes.values().flatten().any(|pane| pane.is_plugin && pane.id < own_id &&
@@ -211,9 +210,10 @@
 +                        }
 +                    }
 +                }
-             },
++            },
              Event::CopyToClipboard(copy_destination) => {
                  match self.text_copy_destination {
+                     Some(text_copy_destination) => {
 @@ -328,10 +410,130 @@
              },
              _ => {},
@@ -356,12 +356,11 @@
  
 -        if self.mode_info.session_dimmed.unwrap_or(false) {
 -            return descended_into_nested_session_hint(&self.mode_info, cols);
--        }
--        if self.mode_info.session_ascended.unwrap_or(false) {
--            return ascended_to_host_session_hint(&self.mode_info, cols);
 +        if mode_info.session_dimmed.unwrap_or(false) {
 +            return descended_into_nested_session_hint(mode_info, cols);
-+        }
+         }
+-        if self.mode_info.session_ascended.unwrap_or(false) {
+-            return ascended_to_host_session_hint(&self.mode_info, cols);
 +        if mode_info.session_ascended.unwrap_or(false) {
 +            return ascended_to_host_session_hint(mode_info, cols);
          }
@@ -464,7 +463,7 @@
 +}
 --- a/default-plugins/status-bar/src/one_line_ui.rs
 +++ b/default-plugins/status-bar/src/one_line_ui.rs
-@@ -1788,6 +1788,8 @@
+@@ -1788,12 +1788,17 @@
              action_key(&km, &[A::SearchToggleOption{option: SOpt::WholeWord}])),
      ]} else if mi.mode == IM::Session { vec![
          (s("Detach"), s("Detach"), action_key(&km, &[Action::Detach])),
@@ -473,7 +472,16 @@
          (s("Session Manager"), s("Manager"), session_manager_key(&km)),
          (s("Share"), s("Share"), share_key(&km)),
          (s("Configure"), s("Config"), configuration_key(&km)),
-@@ -1876,117 +1878,27 @@
+         (s("Layout Manager"), s("Layouts"), layout_manager_key(&km)),
+         (s("Plugin Manager"), s("Plugins"), plugin_manager_key(&km)),
+         (s("About"), s("About"), about_key(&km)),
++        // zj-radar: match the "radar" alias and its resolved zj_radar.wasm file.
++        (s("Agent radar"), s("Radar"), { let mut k = crate::menu_hint_key(&km, "radar");
++            k.extend(crate::menu_hint_key(&km, "zj_radar")); k }),
+         (s("Select pane"), s("Select"), to_basemode_key),
+     ]} else if mi.mode == IM::Tmux { vec![
+         (s("Move focus"), s("Move"), action_key_group(&km, &[
+@@ -1876,117 +1881,27 @@
  }
  
  fn session_manager_key(keymap: &[(KeyWithModifier, Vec<Action>)]) -> Vec<KeyWithModifier> {
@@ -609,7 +617,7 @@
      let to_normal_key = if to_normal_keys.contains(&KeyWithModifier::new(BareKey::Enter)) {
          vec![KeyWithModifier::new(BareKey::Enter)]
      } else {
-@@ -254,9 +255,20 @@
+@@ -254,9 +255,23 @@
              action_key(&km, &[A::SearchToggleOption{option: SOpt::WholeWord}])),
      ]} else if mi.mode == IM::Session { vec![
          (s("Detach"), s("Detach"), action_key(&km, &[Action::Detach])),
@@ -622,6 +630,9 @@
 +        (s("Plugin Manager"), s("Plugins"), crate::menu_hint_key(&km, "plugin-manager")),
 +        (s("About"), s("About"), crate::menu_hint_key(&km, "about")),
 +        (s("Share"), s("Share"), crate::menu_hint_key(&km, "share")),
++        // zj-radar: match the "radar" alias and its resolved zj_radar.wasm file.
++        (s("Agent radar"), s("Radar"), { let mut k = crate::menu_hint_key(&km, "radar");
++            k.extend(crate::menu_hint_key(&km, "zj_radar")); k }),
          (s("Select pane"), s("Select"), to_normal_key),
      ]} else if mi.mode == IM::Tmux { vec![
 +        (s("Close pane/tab"), s("Close"), crate::helper_hint_key(&km, "close")),

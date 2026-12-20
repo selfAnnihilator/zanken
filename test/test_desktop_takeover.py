@@ -28,6 +28,23 @@ class DesktopTakeoverTests(unittest.TestCase):
       self.assertFalse((home / '.config/foot').exists())
       self.assertIn('Configuration restored', result.stdout)
 
+  def test_publisher_trust_survives_takeover_for_stable_activation(self):
+    with tempfile.TemporaryDirectory() as directory:
+      home = Path(directory) / 'home'
+      (home / '.config/zanken').mkdir(parents=True)
+      (home / '.config/zanken/release-allowed-signers').write_text('trusted')
+      tools = Path(directory) / 'tools'
+      tools.mkdir()
+      command = tools / 'zanken-theme-set-templates'
+      # Runs after the old configuration was moved aside: 43 means the key is there.
+      command.write_text('#!/bin/bash\ngrep -qx trusted "$HOME/.config/zanken/release-allowed-signers" && exit 43\nexit 42\n')
+      command.chmod(0o755)
+      result = subprocess.run(['bash', str(ROOT / 'install/config/replace-desktop.sh')],
+        env={**os.environ, 'HOME': str(home), 'PATH': str(tools) + ':' + os.environ['PATH'],
+             'ZANKEN_INSTALL': str(ROOT / 'install'), 'ZANKEN_PATH': str(ROOT)},
+        capture_output=True, text=True)
+      self.assertEqual(result.returncode, 43, result.stderr)
+
   def test_fresh_lock_falls_back_without_touching_host_session(self):
     with tempfile.TemporaryDirectory() as directory:
       command = Path(directory) / 'swaylock'

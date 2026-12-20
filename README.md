@@ -19,13 +19,10 @@ Built around the [Niri](https://github.com/YaLTeR/niri) scrolling compositor and
 
 ## Install
 
-> **Status: alpha.** There is no stable release yet, so every install uses the `dev`
-> channel (`ZANKEN_RELEASE_MODE=dev`). Without it the installer stops with
-> "No Zanken stable release available".
->
-> The desktop install below has been tested end to end from GitHub on a fresh minimal
-> Arch Linux virtual machine. It has not been tested on bare metal, with NVIDIA
-> graphics, or with disk encryption.
+> The installer uses the latest signed stable release. The desktop install was tested
+> end to end on a fresh minimal Arch Linux virtual machine on 2026-11-04, before 4.0.0.
+> It has not been tested as a fresh install on bare metal, with NVIDIA graphics, or
+> with disk encryption.
 
 **Requirements:** x86_64 Arch Linux or an Arch-based distribution (CachyOS works), a
 regular user with `sudo`, and an internet connection. Run the installer from a TTY
@@ -38,7 +35,12 @@ touch disks, partitions or the bootloader, and it backs up the configs it replac
 
 ```bash
 sudo pacman -Syu --needed git python jq
-ZANKEN_RELEASE_MODE=dev bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh) --desktop
+
+# Trust the Zanken publisher key, which signs every stable release
+mkdir -p ~/.config/zanken
+echo 'zanken-publisher namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKvJo3vmoJpfb4O5Rc2Al8HD1+SpaMJL0+R04Z2skB/w' > ~/.config/zanken/release-allowed-signers
+
+bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh) --desktop
 ```
 
 Type `REPLACE` when asked, then confirm the installer prompt. When it finishes, reboot.
@@ -52,8 +54,10 @@ For a clean x86_64 Arch install with a Btrfs root and Limine. This path provisio
 the whole system, including bootloader and snapshot configuration, so use it only on
 a machine you are happy to reconfigure.
 
+First add the publisher key as shown above, then run:
+
 ```bash
-ZANKEN_RELEASE_MODE=dev bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh)
+bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh)
 ```
 
 ### Add the login screen to an existing Zanken install

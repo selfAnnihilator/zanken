@@ -1,8 +1,8 @@
 # Release model
 
 The desktop pipeline supports exact release selection, recoverable generation
-activation, installed version/mode reporting, update checks and rollback. First
-stable publication and full system acceptance remain pending. See the
+activation, installed version/mode reporting, update checks and rollback. 4.0.0 is
+the first stable version; the full acceptance matrix is still incomplete. See the
 [architecture TODO](architecture-todo.md) for remaining work.
 The rationale is recorded in [ADR 0001](adr/0001-release-identity.md).
 
@@ -10,8 +10,7 @@ The rationale is recorded in [ADR 0001](adr/0001-release-identity.md).
 
 `release.json` describes Zanken source: schema version, product, semantic version,
 configuration schema, platform and desktop. `version` is the compatibility text
-file and must match it. `4.0.0.alpha` has been normalized to `4.0.0-alpha`; this is
-still a prerelease, not a newly promoted stable release.
+file and must match it.
 
 | Channel | Candidate selection | Identity |
 | --- | --- | --- |
@@ -163,7 +162,8 @@ committed candidate; uncommitted local changes are not installable releases.
 ## Promotion still to complete
 
 Follow the [disposable Arch acceptance runbook](release-acceptance.md) for VM
-setup and the required evidence matrix.
+setup and the required evidence matrix. The owner chose to publish 4.0.0 before
+that matrix was complete, so treat fresh installs on new hardware as unproven.
 
 The first real promotion must test fresh installation, upgrades, rollback and
 desktop readiness in an Arch VM. Signing and publishing a `zanken-v*` tag is the

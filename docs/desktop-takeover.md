@@ -8,10 +8,10 @@ Log out of the graphical session and use a TTY as your regular sudo-enabled user
 Use a clean, verified release checkout and the normal release bootstrap, adding:
 
 ```bash
-ZANKEN_RELEASE_MODE=dev bash boot.sh --desktop
+bash boot.sh --desktop
 ```
 
-There is no stable release yet. The dev-channel GitHub desktop install has been
+Stable needs the publisher key described there. The dev-channel GitHub desktop install has been
 confirmed on a fresh minimal Arch VM; see [installation](installation.md).
 For developer testing of a specific unpublished candidate in a disposable
 QEMU/KVM guest with an existing custom Niri config:

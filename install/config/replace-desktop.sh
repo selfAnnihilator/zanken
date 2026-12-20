@@ -12,6 +12,12 @@ for target in .config/niri .config/foot .config/zanken .config/quickshell/zanken
   fi
 done
 mkdir -p "$HOME/.config/foot" "$HOME/.config/zanken/current/next-theme"
+# Stable activation below verifies the release tag against the key the user
+# provisioned, so it must survive moving the old .config/zanken aside.
+signers="$DESKTOP_BACKUP/displaced/.config/zanken/release-allowed-signers"
+if [[ -f $signers ]]; then
+  cp -p "$signers" "$HOME/.config/zanken/release-allowed-signers"
+fi
 cp -a "$ZANKEN_PATH/config/foot/." "$HOME/.config/foot/"
 mkdir -p "$HOME/.config/hypr"
 cp "$ZANKEN_PATH/config/hypr/hypridle.conf" "$HOME/.config/hypr/hypridle.conf"

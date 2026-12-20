@@ -1,7 +1,7 @@
 # Installation
 
 Zanken has two installation paths: full provisioning on fresh Arch, and an
-opt-in [existing Niri desktop replacement](desktop-takeover.md). There is no published stable release yet; use the dev channel.
+opt-in [existing Niri desktop replacement](desktop-takeover.md). Both install the latest signed stable release.
 
 ## Prerequisites
 
@@ -11,10 +11,12 @@ opt-in [existing Niri desktop replacement](desktop-takeover.md). There is no pub
 
 ## One-line install
 
-There is no stable release yet, so select the `dev` channel:
+Stable releases are signed. Add the publisher key once, then install:
 
 ```bash
-ZANKEN_RELEASE_MODE=dev bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh)
+mkdir -p ~/.config/zanken
+echo 'zanken-publisher namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKvJo3vmoJpfb4O5Rc2Al8HD1+SpaMJL0+R04Z2skB/w' > ~/.config/zanken/release-allowed-signers
+bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh)
 ```
 
 For the tested desktop path on an existing Arch system, run as a regular
@@ -22,7 +24,9 @@ sudo-enabled user from a logged-out TTY:
 
 ```bash
 sudo pacman -Syu --needed git python jq
-ZANKEN_RELEASE_MODE=dev bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh) --desktop
+mkdir -p ~/.config/zanken
+echo 'zanken-publisher namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKvJo3vmoJpfb4O5Rc2Al8HD1+SpaMJL0+R04Z2skB/w' > ~/.config/zanken/release-allowed-signers
+bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/boot.sh) --desktop
 ```
 
 This backs up and replaces desktop configuration. Full provisioning above also
@@ -159,7 +163,6 @@ zanken release switch dev --fetch --adopt
 `--adopt` explicitly authorizes replacing conflicting entry points with preserved
 backups. Stable adoption uses `stable` instead of `dev` and requires a trusted
 publisher key and a signed release tag. See the [release model](releases.md).
-Before an eligible release is published, bootstrap will refuse installation.
 For experimental bootstrap set `ZANKEN_RELEASE_MODE=dev`; `ZANKEN_RELEASE_VERSION`
 can pin a stable version. Package provisioning is not covered by desktop rollback.
 

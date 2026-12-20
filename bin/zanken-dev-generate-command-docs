@@ -17,7 +17,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-PATH="$ROOT/bin:$PATH" "$ROOT/bin/zanken" commands --json | jq -r '
+# Fixed locale: command order follows glob sorting, which differs between systems.
+LC_ALL=C.UTF-8 PATH="$ROOT/bin:$PATH" "$ROOT/bin/zanken" commands --json | jq -r '
   "# All Commands\n",
   "\(.commands | length) public commands generated from CLI metadata.\n",
   "| Command | Description |\n|---------|-------------|",

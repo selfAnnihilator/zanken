@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Tab picker for qutebrowser (wofi), in the style of qb-workspace.
+
+Saves the current window to a throwaway session to learn its tabs, lists them
+as "N  site  title" in wofi, and focuses the chosen tab.
+"""
+import os
+import subprocess
+import sys
+import time
+from urllib.parse import urlparse
+
+import yaml
+
+DATA = os.environ.get("QUTE_DATA_DIR", os.path.expanduser("~/.local/share/qutebrowser"))
+FIFO = os.environ["QUTE_FIFO"]
+NAME = "_qb-tabs"
+PATH = os.path.join(DATA, "sessions", NAME + ".yml")
+
+
+def cmd(line):
+    with open(FIFO, "a") as f:
+        f.write(line + "\n")
+
+
+def site(url):
+    u = urlparse(url)
+    if u.scheme == "file":
+        return os.path.basename(u.path) or u.path
+    host = u.hostname or url
+    return host[4:] if host.startswith("www.") else host
+
+
+before = os.path.getmtime(PATH) if os.path.exists(PATH) else 0
+cmd(f"session-save --quiet --force --only-active-window {NAME}")
+for _ in range(40):  # qutebrowser writes it asynchronously; wait up to 2 s
+    time.sleep(0.05)
+    if os.path.exists(PATH) and os.path.getmtime(PATH) > before:
+        time.sleep(0.05)
+        break
+else:
+    cmd("message-error 'qb-tabs: could not read the tab list'")
+    sys.exit(1)
+
+with open(PATH) as f:
+    data = yaml.safe_load(f) or {}
+os.remove(PATH)
+
+rows = []
+win = (data.get("windows") or [{}])[0]
+for i, tab in enumerate(win.get("tabs", []), start=1):
+    hist = tab.get("history", [])
+    entry = next((h for h in hist if h.get("active")), hist[-1] if hist else {})
+    url, title = entry.get("url", ""), (entry.get("title") or "").strip()
+    mark = "● " if tab.get("active") else "  "
+    rows.append(f"{mark}{i:>2}  {site(url):<24}  {title[:70]}")
+
+try:
+    out = subprocess.run(
+        ["wofi", "--dmenu", "--prompt", "tab", "--insensitive", "--cache-file", "/dev/null"],
+        input="\n".join(rows), capture_output=True, text=True, timeout=120,
+    ).stdout.strip()
+except (OSError, subprocess.TimeoutExpired):
+    sys.exit(0)
+
+num = out.lstrip("● ").split(" ", 1)[0] if out else ""
+if num.isdigit():
+    cmd(f"tab-focus {num}")

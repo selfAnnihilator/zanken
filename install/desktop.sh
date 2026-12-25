@@ -25,14 +25,18 @@ export ZANKEN_HARDWARE_REPORT
 ZANKEN_HARDWARE_REPORT=$(mktemp)
 python3 -B "$ZANKEN_PATH/lib/zanken/hardware.py" plan "$ZANKEN_HARDWARE_REPORT"
 python3 -B "$ZANKEN_PATH/lib/zanken/workflow.py" preflight "$ZANKEN_PATH"
-python3 -B "$ZANKEN_PATH/lib/zanken/login.py" preflight "$ZANKEN_PATH"
+# The login configuration can be readable by root only; check it before anything changes.
+echo 'Checking the login screen configuration (sudo may ask for your password).'
+sudo python3 -B "$ZANKEN_PATH/lib/zanken/login.py" preflight "$ZANKEN_PATH"
 python3 -B "$ZANKEN_PATH/lib/zanken/boot.py" preflight "$ZANKEN_PATH"
 source "$ZANKEN_INSTALL/helpers/all.sh"
 clear_logo
 installer_status 'INSTALL DESKTOP AND WORKFLOW'
 echo 'Replaces Niri entry point, Zanken bar, Foot, cursor settings and browser shortcuts.'
 echo 'Backs up affected configuration first. Personal files and browser profiles stay.'
-echo 'Enables the Pixel Sakura password login screen and boot animation for the next boot. Preserves bootloader and partitions.'
+echo 'Enables the Pixel Sakura password login screen and boot animation for the next boot.'
+echo 'Installs the qutebrowser theme and start page, and downloads the lock screen themes (550 MB download, 1.1 GB on disk).'
+echo 'The animation adds "quiet splash" to the kernel command line and rebuilds the initramfs. Bootloader and partitions stay.'
 if command -v gum >/dev/null; then
   gum confirm --default=false 'Back up and replace this desktop?' || exit 0
 else
@@ -49,7 +53,17 @@ run_logged "$ZANKEN_INSTALL/packaging/desktop.sh"
 run_logged "$ZANKEN_INSTALL/config/replace-desktop.sh"
 run_logged "$ZANKEN_INSTALL/login/desktop.sh"
 run_logged "$ZANKEN_INSTALL/config/earlyoom.sh"
+# Cosmetic and last: the desktop is already complete, so a failure here only prints how to retry.
+incomplete=()
+run_logged "$ZANKEN_INSTALL/config/qutebrowser.sh" || { incomplete+=(zanken-setup-qutebrowser); unset CURRENT_SCRIPT; }
+run_logged "$ZANKEN_INSTALL/config/lock-themes.sh" || { incomplete+=(zanken-setup-lock-themes); unset CURRENT_SCRIPT; }
+run_logged "$ZANKEN_INSTALL/login/plymouth.sh" || { incomplete+=(zanken-setup-login); unset CURRENT_SCRIPT; }
 mkdir -p "$HOME/.local/state/zanken/install"
 cp "$ZANKEN_HARDWARE_REPORT" "$HOME/.local/state/zanken/install/hardware.json"
 rm -f "$ZANKEN_HARDWARE_REPORT"
 source "$ZANKEN_INSTALL/post-install/finished.sh"
+if (( ${#incomplete[@]} )); then
+  echo 'The desktop and login screen are installed, but an optional part was not.'
+  echo "See $ZANKEN_INSTALL_LOG_FILE, then retry with:"
+  printf '  %s\n' "${incomplete[@]}"
+fi

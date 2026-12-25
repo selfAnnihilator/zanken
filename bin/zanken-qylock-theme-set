@@ -9,7 +9,7 @@ THEMES_DIR="$HOME/.local/share/qylock/themes"
 CONFIG="$HOME/.config/qylock/theme"
 
 if [ ! -d "$THEMES_DIR" ]; then
-    notify-send "qylock" "Themes not found at $THEMES_DIR. Run install.sh first." -t 5000
+    notify-send "qylock" "Themes not found. Run zanken-setup-lock-themes in a terminal first." -t 5000
     exit 1
 fi
 
@@ -48,6 +48,7 @@ fi
 
 [ ! -f "$THEMES_DIR/$SELECTION/Main.qml" ] && { notify-send "qylock" "Theme not found: $SELECTION" -t 3000; exit 1; }
 
+mkdir -p "$(dirname "$CONFIG")"
 echo "$SELECTION" > "$CONFIG"
 
 # Notify immediately — lockscreen picks up the config on next lock

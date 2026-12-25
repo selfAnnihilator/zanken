@@ -47,3 +47,7 @@ qt6-multimedia-ffmpeg
 plymouth
 socat
 earlyoom
+wofi
+python-yaml
+python-adblock
+yt-dlp

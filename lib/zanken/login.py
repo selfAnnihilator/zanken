@@ -3,6 +3,7 @@ import configparser
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import sys
@@ -43,13 +44,24 @@ def preflight(source, root=Path('/')):
     if path.name != 'sddm.conf' and path.name <= Path(CONF).name:
       continue
     parser = configparser.ConfigParser(interpolation=None, strict=False)
-    parser.read(path)
+    # parser.read() skips files it cannot open, which would hide a conflict.
+    try:
+      text = path.read_text()
+    except FileNotFoundError:
+      continue
+    except PermissionError:
+      raise ValueError(f'Cannot read {path} to check it for conflicts. Run this check with sudo.') from None
+    parser.read_string(text, source=str(path))
     desired = configparser.ConfigParser(interpolation=None)
     desired.read_string(CONFIG)
     for section in desired.sections():
       for key, value in desired[section].items():
         if parser.has_option(section, key) and parser.get(section, key) != value:
-          raise ValueError(f'{path} overrides {section}.{key}; reconcile this setting before installing login.')
+          moved = shlex.quote(f'{path}.before-zanken')
+          raise ValueError(
+            f'{path} overrides {section}.{key}, so the Zanken login screen would not be used.\n'
+            f'Remove that setting, or move the whole file aside, then run this again:\n'
+            f'  sudo mv {shlex.quote(str(path))} {moved}')
 
 def copy(src, dst):
   dst.parent.mkdir(parents=True, exist_ok=True)
@@ -121,5 +133,5 @@ if __name__ == '__main__':
     if action != 'preflight' and os.geteuid() != 0:
       raise ValueError('Run apply/restore with sudo.')
     {'preflight': preflight, 'apply': apply, 'restore': restore}[action](Path(location).resolve())
-  except (ValueError, OSError, subprocess.CalledProcessError) as error:
+  except (ValueError, OSError, configparser.Error, subprocess.CalledProcessError) as error:
     sys.exit(str(error))

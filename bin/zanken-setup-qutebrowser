@@ -1,0 +1,8 @@
+#!/bin/bash
+# zanken:summary=Install the Zanken qutebrowser theme, status bar, start page and workspaces
+# zanken:args=
+set -euo pipefail
+source_dir=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
+zanken-pkg-add qutebrowser wofi python-yaml python-adblock yt-dlp mpv ttf-jetbrains-mono-nerd
+python3 -B "$source_dir/lib/zanken/browser_setup.py" "$source_dir"
+echo 'Close and reopen qutebrowser to see it. Then run :adblock-update in it once to turn on ad blocking.'

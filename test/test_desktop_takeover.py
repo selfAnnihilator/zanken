@@ -137,3 +137,13 @@ desktop_restore
       self.assertNotIn(forbidden, script)
     self.assertIn('gum confirm --default=false', script)
     self.assertIn('WAYLAND_DISPLAY', script)
+    # A root-only sddm.conf must be checked before the desktop is replaced.
+    self.assertIn('sudo python3 -B "$ZANKEN_PATH/lib/zanken/login.py" preflight', script)
+    # The prompt promises these cosmetic parts, so they run after everything essential
+    # and a failure must not abort the finished desktop.
+    stages = [line for line in script.splitlines() if line.startswith('run_logged')]
+    optional = ('config/qutebrowser.sh', 'config/lock-themes.sh', 'login/plymouth.sh')
+    for stage, line in zip(optional, stages[-3:], strict=True):
+      self.assertIn(stage, line)
+      self.assertIn('||', line)
+    self.assertFalse(any('||' in line for line in stages[:-3]))

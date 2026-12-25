@@ -3,7 +3,7 @@
 # zanken:args=
 set -euo pipefail
 source_dir=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
-python3 -B "$source_dir/lib/zanken/login.py" preflight "$source_dir"
+sudo python3 -B "$source_dir/lib/zanken/login.py" preflight "$source_dir"
 python3 -B "$source_dir/lib/zanken/boot.py" preflight "$source_dir"
 zanken-pkg-add sddm qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg plymouth
 sudo python3 -B "$source_dir/lib/zanken/login.py" apply "$source_dir"

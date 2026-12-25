@@ -1,0 +1,179 @@
+/* qutebrowser start page: Gruvbox, built from the Figma design
+   ("qutebrowser start — gruvbox"). */
+
+* { box-sizing: border-box; }
+
+/* --u: layout scale. 1 = the Figma design at about 1100x1000 of usable space;
+   start.html recomputes it on resize so everything shrinks/grows with the window. */
+:root { --u: 1; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg0);
+  color: var(--fg);
+  font-family: "JetBrains Mono", "JetBrainsMono Nerd Font", monospace;
+  overflow-x: hidden;
+}
+
+/* Figma noise, sampled from the design (same texture as the browser's status bar).
+   Sits over everything, like the design's frame-level grain. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("assets/grain.png");
+  pointer-events: none;
+  z-index: 100;
+}
+
+.page {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- top bar ---- */
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(28px * var(--u)) calc(48px * var(--u));
+  font-size: calc(16px * var(--u));
+}
+.prompt .user { color: var(--yellow); font-weight: 700; }
+.prompt .at   { color: var(--gray); }
+.prompt .host { color: var(--aqua); }
+.prompt .path { color: var(--fg4); }
+
+.chips { display: flex; gap: calc(12px * var(--u)); }
+.chip {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--u));
+  padding: calc(6px * var(--u)) calc(12px * var(--u));
+  border-radius: calc(4px * var(--u));
+  background: var(--bg0-s);
+  border: 1px solid var(--bg1);
+  color: var(--fg4);
+  font-size: calc(13px * var(--u));
+}
+.chip .dot { width: calc(8px * var(--u)); height: calc(8px * var(--u)); border-radius: 50%; background: var(--green); }
+.chip.offline .dot { background: var(--red); }
+.chip svg { width: calc(14px * var(--u)); height: calc(14px * var(--u)); color: var(--blue); }
+.chip[hidden] { display: none; }
+
+/* ---- center ---- */
+.center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(44px * var(--u));
+}
+
+.clock-block { display: flex; flex-direction: column; align-items: center; gap: calc(22px * var(--u)); }
+#greeting { color: var(--aqua); font-size: calc(18px * var(--u)); letter-spacing: calc(3px * var(--u)); }
+#clock {
+  font-family: "Press Start 2P", monospace;
+  font-size: calc(150px * var(--u));
+  line-height: 1;
+  color: var(--fg);
+}
+#clock .colon { color: var(--yellow); }
+#date {
+  font-family: "Press Start 2P", monospace;
+  font-size: calc(16px * var(--u));
+  letter-spacing: calc(4px * var(--u));
+  color: var(--orange);
+}
+
+/* search */
+.search {
+  width: min(calc(760px * var(--u)), 92vw);
+  display: flex;
+  align-items: center;
+  gap: calc(14px * var(--u));
+  padding: calc(18px * var(--u)) calc(22px * var(--u));
+  border-radius: calc(6px * var(--u));
+  background: var(--bg0-s);
+  border: 1px solid var(--bg2);
+}
+.search:focus-within { border-color: var(--yellow); }
+.search .caret { color: var(--yellow); font-size: calc(18px * var(--u)); font-weight: 700; }
+.search input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--fg);
+  font: inherit;
+  font-size: calc(17px * var(--u));
+  caret-color: var(--yellow);
+  caret-shape: block;
+}
+.search input::placeholder { color: var(--gray); }
+.kbd {
+  padding: calc(3px * var(--u)) calc(9px * var(--u));
+  border-radius: calc(3px * var(--u));
+  background: var(--bg1);
+  border: 1px solid var(--bg2);
+  color: var(--fg4);
+  font-size: calc(13px * var(--u));
+}
+
+/* cards */
+.cards { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(24px * var(--u)); align-items: flex-start; max-width: 100%; }
+.card {
+  width: calc(300px * var(--u));
+  border-radius: calc(6px * var(--u));
+  background: var(--bg0-s);
+  border: 1px solid var(--bg1);
+  overflow: hidden;
+  --accent: var(--yellow);
+}
+.card.work   { --accent: var(--aqua); }
+.card.social { --accent: var(--orange); }
+.card::before { content: ""; display: block; height: calc(3px * var(--u)); background: var(--accent); }
+.card .body { display: flex; flex-direction: column; gap: calc(6px * var(--u)); padding: calc(20px * var(--u)) calc(24px * var(--u)) calc(24px * var(--u)); }
+.card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: calc(12px * var(--u));
+}
+.card h2 {
+  margin: 0;
+  font-family: "Press Start 2P", monospace;
+  font-size: calc(13px * var(--u));
+  font-weight: 400;
+  color: var(--accent);
+}
+.card .key { color: var(--gray); font-size: calc(13px * var(--u)); }
+.card.active .key { color: var(--accent); }
+
+.card a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(6px * var(--u)) calc(8px * var(--u));
+  border-radius: calc(4px * var(--u));
+  color: var(--fg);
+  font-size: calc(15px * var(--u));
+  text-decoration: none;
+}
+.card a .arrow { color: var(--bg4); }
+.card a .num { color: var(--bg4); font-size: calc(12px * var(--u)); }
+.card a:hover, .card a.sel, .card a:focus {
+  background: var(--bg1);
+  color: var(--yellow);
+  outline: none;
+}
+.card a:hover .arrow, .card a.sel .arrow, .card a:focus .arrow,
+.card a:hover .num,   .card a.sel .num,   .card a:focus .num { color: var(--yellow); }
+.card a:hover .name::after, .card a.sel .name::after, .card a:focus .name::after {
+  content: "_";
+  animation: blink 1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }

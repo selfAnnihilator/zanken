@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Zen-style workspaces for qutebrowser.
+
+Shared workspaces (main, study, social, ...): tab groups inside the normal
+browser. Each is a saved session `ws-<name>`; switching saves the current
+window, opens the target's tabs (lazy-loaded) and closes the old window.
+
+Isolated workspaces (ISOLATED below, only "work"): a separate qutebrowser copy
+with its own --basedir, so its own cookies, logins and history (like a Zen
+container). Config, theme, bookmarks and userscripts are shared via symlinks.
+It runs in its own window next to the normal browser; switching just focuses
+the right window (starting that copy if needed) via niri.
+
+Usage (as a qutebrowser userscript, from either copy):
+  qb-workspace switch <name>    go to workspace <name> (new/empty if unknown)
+  qb-workspace pick             choose/create a workspace with wofi
+  qb-workspace move <name>      move the current tab into workspace <name>
+  qb-workspace movepick         choose the target for `move` with wofi
+  qb-workspace show             show the current workspace in a message
+
+Names offered by `pick` come from ~/.config/qutebrowser/workspaces.txt plus
+saved ws-* sessions. The normal browser's current shared workspace is kept in
+~/.local/share/qutebrowser/workspace; the work copy's data dir holds "work".
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+import yaml
+
+HOME = os.path.expanduser("~")
+NORMAL_DATA = os.path.join(HOME, ".local/share/qutebrowser")
+CONF = os.path.join(HOME, ".config/qutebrowser")
+ISOLATED = {"work": os.path.join(HOME, ".local/share/qutebrowser-work")}  # name -> --basedir
+
+DATA = os.environ.get("QUTE_DATA_DIR", NORMAL_DATA)
+FIFO = os.environ.get("QUTE_FIFO")
+SESSIONS = os.path.join(NORMAL_DATA, "sessions")
+STATE = os.path.join(NORMAL_DATA, "workspace")
+NAMES = os.path.join(CONF, "workspaces.txt")
+START = "file://" + os.path.join(CONF, "startPage", "start.html")
+
+
+def isolated_here():
+    """Name of the isolated workspace this script runs in, or None."""
+    here = os.path.realpath(DATA)
+    for name, base in ISOLATED.items():
+        if here == os.path.realpath(os.path.join(base, "data")):
+            return name
+    return None
+
+
+HERE = isolated_here()
+
+
+def cmd(*lines):
+    with open(FIFO, "a") as f:
+        for line in lines:
+            f.write(line + "\n")
+
+
+def msg(text, level="info"):
+    cmd(f"message-{level} '{text}'")
+
+
+def clean(name):
+    return re.sub(r"[^\w.-]+", "-", name.strip().lower()).strip("-")[:40]
+
+
+def shared_current():
+    try:
+        with open(STATE) as f:
+            return clean(f.read()) or "main"
+    except OSError:
+        return "main"
+
+
+def current():
+    return HERE or shared_current()
+
+
+def set_shared_current(name):
+    os.makedirs(NORMAL_DATA, exist_ok=True)
+    with open(STATE, "w") as f:
+        f.write(name + "\n")
+
+
+def session_path(name):
+    return os.path.join(SESSIONS, f"ws-{name}.yml")
+
+
+def known():
+    names = []
+    try:
+        with open(NAMES) as f:
+            names += [clean(l) for l in f if clean(l)]
+    except OSError:
+        pass
+    if os.path.isdir(SESSIONS):
+        for f in sorted(os.listdir(SESSIONS)):
+            m = re.fullmatch(r"ws-(.+)\.yml", f)
+            if m and m.group(1) not in names:
+                names.append(m.group(1))
+    for n in ISOLATED:
+        if n not in names:
+            names.append(n)
+    if current() not in names:
+        names.insert(0, current())
+    return names
+
+
+def tab_count(name):
+    try:
+        with open(session_path(name)) as f:
+            d = yaml.safe_load(f) or {}
+        return sum(len(w.get("tabs", [])) for w in d.get("windows", []))
+    except OSError:
+        return 0
+
+
+# ---- other qutebrowser copies -------------------------------------------
+
+def clean_env():
+    return {k: v for k, v in os.environ.items() if not k.startswith("QUTE_")}
+
+
+def launch(args):
+    """Run qutebrowser detached (IPC into a running copy, or start one).
+
+    Started as its own transient systemd user service: the browser running
+    this script lives in an app unit, and systemd kills that whole unit when
+    the browser quits, which took the other copy's window down with it.
+    A separate service is started by systemd itself, so it is independent.
+    """
+    env = clean_env()
+    cmd_ = ["qutebrowser", *args]
+    if shutil.which("systemd-run"):
+        skip = {"PWD", "OLDPWD", "SHLVL", "_"}
+        setenv = [f"--setenv={k}={v}" for k, v in env.items() if k not in skip and "\n" not in v]
+        cmd_ = ["systemd-run", "--user", "--collect", "--quiet", *setenv, *cmd_]
+    subprocess.Popen(cmd_, env=env, start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def running(base=None):
+    """Is the normal copy (base=None) or the copy with this --basedir running?"""
+    out = subprocess.run(["pgrep", "-af", "qutebrowser"], capture_output=True, text=True).stdout
+    for line in out.splitlines():
+        if "/qutebrowser" not in line or "userscripts" in line:
+            continue
+        has_base = "--basedir" in line
+        if base is None and not has_base:
+            return True
+        if base is not None and f"--basedir {base}" in line:
+            return True
+    return False
+
+
+def focus(isolated_name=None, wait=4.0):
+    """Focus the normal window (None) or the isolated copy's window via niri."""
+    tag = f"[{isolated_name}]" if isolated_name else None
+    end = time.time() + wait
+    while True:
+        try:
+            wins = json.loads(subprocess.run(["niri", "msg", "-j", "windows"], capture_output=True,
+                                             text=True, timeout=3).stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return False
+        for w in wins:
+            title, app = w.get("title") or "", (w.get("app_id") or "").lower()
+            if "qutebrowser" not in app:
+                continue
+            tagged = re.search(r"\[[\w.-]+\]\s*$", title) is not None
+            if (tag and title.rstrip().endswith(tag)) or (not tag and not tagged):
+                subprocess.run(["niri", "msg", "action", "focus-window", "--id", str(w["id"])],
+                               capture_output=True, timeout=3)
+                return True
+        if time.time() >= end:
+            return False
+        time.sleep(0.25)
+
+
+# ---- actions ------------------------------------------------------------
+
+def pick(prompt, exclude=None):
+    cur = current()
+    rows = []
+    for n in known():
+        if n == exclude:
+            continue
+        mark = "● " if n == cur else "  "
+        if n == cur:
+            extra = ""
+        elif n in ISOLATED:
+            extra = "  (own logins)"
+        else:
+            extra = f"  ({tab_count(n)} tabs)"
+        rows.append(f"{mark}{n}{extra}")
+    try:
+        out = subprocess.run(
+            ["wofi", "--dmenu", "--prompt", prompt, "--insensitive", "--cache-file", "/dev/null"],
+            input="\n".join(rows), capture_output=True, text=True, timeout=120,
+        ).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    out = re.sub(r"\s+\((\d+ tabs|own logins)\)$", "", out.lstrip("● ").strip())
+    return clean(out) or None  # typing a new name creates that workspace
+
+
+def swap_shared(target):
+    """In the normal browser: save this window, open target's tabs, close this window."""
+    cur = shared_current()
+    if target == cur:
+        msg(f"already in workspace {cur}")
+        return
+    lines = [f"session-save --quiet --force --only-active-window ws-{cur}"]
+    if os.path.exists(session_path(target)) and tab_count(target):
+        lines.append(f"session-load ws-{target}")
+    else:
+        lines.append(f"open --window {START}")
+    lines.append("close")
+    set_shared_current(target)
+    cmd(*lines)
+
+
+def switch(target):
+    if target == current():
+        msg(f"already in workspace {target}")
+        return
+    if target in ISOLATED:
+        base = ISOLATED[target]
+        if running(base):
+            if not focus(target):
+                launch(["--basedir", base])  # copy running but no window: open one
+        else:
+            launch(["--basedir", base])
+            msg(f"opening workspace {target}…")
+        return
+    if HERE:  # in an isolated copy, going to a shared workspace in the normal browser
+        if target != shared_current() or not running():
+            launch([f":spawn --userscript qb-workspace switch {target}"])
+        focus(None)
+        return
+    swap_shared(target)
+
+
+def append_to_session(target, url, title):
+    path = session_path(target)
+    try:
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+    except OSError:
+        data = {}
+    windows = data.setdefault("windows", [])
+    if not windows:
+        windows.append({"tabs": []})
+    windows[0].setdefault("tabs", []).append({"history": [{"url": url, "title": title, "active": True}]})
+    os.makedirs(SESSIONS, exist_ok=True)
+    with open(path, "w") as f:
+        yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
+
+
+def move(target):
+    url = os.environ.get("QUTE_URL", "")
+    title = os.environ.get("QUTE_TITLE", url)
+    if not url or target == current():
+        return
+    if target in ISOLATED:
+        launch(["--basedir", ISOLATED[target], url])          # opens as a tab there (starts it if needed)
+    elif target == shared_current() and HERE:
+        launch([url])                                         # normal browser is showing target
+    else:
+        append_to_session(target, url, title)                 # target's saved tabs
+    cmd("tab-close", f"message-info 'moved tab to workspace {target}'")
+
+
+def main():
+    action = sys.argv[1] if len(sys.argv) > 1 else "pick"
+    arg = clean(sys.argv[2]) if len(sys.argv) > 2 else ""
+    if action == "switch" and arg:
+        switch(arg)
+    elif action == "pick":
+        t = pick("workspace")
+        if t:
+            switch(t)
+    elif action == "move" and arg:
+        move(arg)
+    elif action == "movepick":
+        t = pick("move tab to", exclude=current())
+        if t:
+            move(t)
+    elif action == "show":
+        msg(f"workspace: {current()}")
+    else:
+        msg("qb-workspace: unknown command", "error")
+
+
+main()

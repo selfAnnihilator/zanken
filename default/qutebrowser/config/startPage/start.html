@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Start</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="colors.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="topbar">
+    <div class="prompt"><span class="user">@USER@</span><span class="at">@</span><span class="host">@HOST@</span> <span class="path">~/start</span></div>
+    <div class="chips">
+      <div class="chip" id="net"><span class="dot"></span><span id="net-text">online</span></div>
+      <div class="chip" id="weather" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="M20 12h2"/><path d="m19.07 4.93-1.41 1.41"/>
+          <path d="M15.947 12.65a4 4 0 0 0-5.925-4.128"/><path d="M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z"/>
+        </svg>
+        <span id="weather-text"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="center">
+    <div class="clock-block">
+      <div id="greeting"></div>
+      <div id="clock">00<span class="colon">:</span>00</div>
+      <div id="date"></div>
+    </div>
+
+    <form class="search" id="search" autocomplete="off">
+      <span class="caret">&gt;</span>
+      <input id="q" name="q" type="text" placeholder="search google or type a url" spellcheck="false">
+      <span class="kbd" title="qutebrowser: focus the first text box">gi</span>
+    </form>
+
+    <div class="cards">
+      <section class="card general" data-key="g">
+        <div class="body">
+          <header><h2>general</h2><span class="key">[,g]</span></header>
+          <a href="https://github.com"><span><span class="arrow">~&gt;</span> <span class="name">github</span></span><span class="num">1</span></a>
+          <a href="https://learn.omacom.io/2/the-omarchy-manual"><span><span class="arrow">~&gt;</span> <span class="name">omarchy</span></span><span class="num">2</span></a>
+          <a href="https://fullstackopen.com/en/"><span><span class="arrow">~&gt;</span> <span class="name">fullstackopen</span></span><span class="num">3</span></a>
+          <a href="https://www.theodinproject.com/dashboard"><span><span class="arrow">~&gt;</span> <span class="name">odinproject</span></span><span class="num">4</span></a>
+          <a href="https://wiki.archlinux.org/"><span><span class="arrow">~&gt;</span> <span class="name">archwiki</span></span><span class="num">5</span></a>
+        </div>
+      </section>
+
+      <section class="card work" data-key="w">
+        <div class="body">
+          <header><h2>work</h2><span class="key">[,w]</span></header>
+          <a href="https://gmail.com"><span><span class="arrow">~&gt;</span> <span class="name">gmail</span></span><span class="num">1</span></a>
+          <a href="https://linkedin.com"><span><span class="arrow">~&gt;</span> <span class="name">linkedin</span></span><span class="num">2</span></a>
+          <a href="https://drive.google.com/"><span><span class="arrow">~&gt;</span> <span class="name">drive</span></span><span class="num">3</span></a>
+          <a href="https://chatgpt.com"><span><span class="arrow">~&gt;</span> <span class="name">chatgpt</span></span><span class="num">4</span></a>
+        </div>
+      </section>
+
+      <section class="card social" data-key="s">
+        <div class="body">
+          <header><h2>social</h2><span class="key">[,s]</span></header>
+          <a href="https://reddit.com"><span><span class="arrow">~&gt;</span> <span class="name">reddit</span></span><span class="num">1</span></a>
+          <a href="https://x.com"><span><span class="arrow">~&gt;</span> <span class="name">twitter</span></span><span class="num">2</span></a>
+          <a href="https://pinterest.com"><span><span class="arrow">~&gt;</span> <span class="name">pinterest</span></span><span class="num">3</span></a>
+          <a href="https://youtube.com"><span><span class="arrow">~&gt;</span> <span class="name">youtube</span></span><span class="num">4</span></a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+</div>
+<script>
+  // ---- scale the whole layout with the window (see --u in style.css) ----
+  function fit() {
+    const u = Math.min(innerWidth / 1100, innerHeight / 1000);
+    document.documentElement.style.setProperty("--u", Math.max(0.5, Math.min(1.6, u)).toFixed(3));
+  }
+  fit();
+  addEventListener("resize", fit);
+
+  // ---- clock, greeting, date ----
+  const $ = (id) => document.getElementById(id);
+  function tick() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    $("clock").innerHTML = `${hh}<span class="colon">:</span>${mm}`;
+    const days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    const months = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+    $("date").textContent = `[ ${days[now.getDay()]} ${String(now.getDate()).padStart(2, "0")} ${months[now.getMonth()]} ]`;
+    const h = now.getHours();
+    $("greeting").textContent =
+      h < 5 ? "working late, @USER@" : h < 12 ? "good morning, @USER@" :
+      h < 17 ? "good afternoon, @USER@" : h < 21 ? "good evening, @USER@" : "good night, @USER@";
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  // ---- small cache so new tabs don't refetch every time ----
+  function cached(key, maxAgeMs, fetcher) {
+    try {
+      const hit = JSON.parse(localStorage.getItem(key) || "null");
+      if (hit && Date.now() - hit.t < maxAgeMs) return Promise.resolve(hit.v);
+    } catch (e) {}
+    return fetcher().then((v) => {
+      try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), v })); } catch (e) {}
+      return v;
+    });
+  }
+
+  // ---- network chip: online/offline + whether WARP is on ----
+  function updateNet() {
+    const chip = $("net"), text = $("net-text");
+    if (!navigator.onLine) { chip.classList.add("offline"); text.textContent = "offline"; return; }
+    chip.classList.remove("offline");
+    text.textContent = "online";
+    cached("start.warp", 5 * 60 * 1000, () =>
+      fetch("https://www.cloudflare.com/cdn-cgi/trace", { cache: "no-store" })
+        .then((r) => r.text())
+        .then((t) => /^warp=(on|plus)$/m.test(t))
+    ).then((warp) => { text.textContent = warp ? "online · warp" : "online"; })
+     .catch(() => {});
+  }
+  updateNet();
+  addEventListener("online", updateNet);
+  addEventListener("offline", updateNet);
+
+  // ---- weather chip (wttr.in, location from your IP; cached 30 min) ----
+  cached("start.weather", 30 * 60 * 1000, () =>
+    fetch("https://wttr.in/?format=j1").then((r) => r.json())
+      .then((j) => j.current_condition[0].temp_C)
+  ).then((t) => {
+    if (t === undefined || t === null || t === "") return;
+    $("weather-text").textContent = `${t}°c`;
+    $("weather").hidden = false;
+  }).catch(() => {});
+
+  // ---- search: url or Google ----
+  $("search").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("q").value.trim();
+    if (!q) return;
+    const looksLikeUrl = /^[a-z]+:\/\//i.test(q) || /^localhost(:\d+)?(\/|$)/.test(q) ||
+                         (!/\s/.test(q) && /^[^\s]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(q));
+    location.href = looksLikeUrl
+      ? (/^[a-z]+:\/\//i.test(q) ? q : "https://" + q)
+      : "https://www.google.com/search?q=" + encodeURIComponent(q);
+  });
+
+  // ---- keys: g/w/s pick a group, 1-5 open, / focus search, esc clear ----
+  // qutebrowser handles keys itself in normal mode; these reach the page in
+  // insert or passthrough mode (see readme.md).
+  let active = null;
+  function pick(card) {
+    document.querySelectorAll(".card").forEach((c) => c.classList.toggle("active", c === card));
+    document.querySelectorAll(".card a.sel").forEach((a) => a.classList.remove("sel"));
+    active = card;
+    if (card) card.querySelector("a")?.classList.add("sel");
+  }
+  // called by qutebrowser bindings ,g1 ,w2 ,s3 ... (see config.py)
+  window.startOpen = (key, n) => {
+    const card = document.querySelector(`.card[data-key="${key}"]`);
+    const link = card && card.querySelectorAll("a")[n - 1];
+    if (!link) return;
+    pick(card);
+    document.querySelectorAll(".card a.sel").forEach((a) => a.classList.remove("sel"));
+    link.classList.add("sel");
+    location.href = link.href;
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (document.activeElement === $("q")) {
+      if (e.key === "Escape") { $("q").value = ""; $("q").blur(); }
+      return;
+    }
+    const card = document.querySelector(`.card[data-key="${e.key}"]`);
+    if (card) { pick(card); e.preventDefault(); return; }
+    if (/^[1-9]$/.test(e.key) && active) {
+      const link = active.querySelectorAll("a")[Number(e.key) - 1];
+      if (link) { location.href = link.href; e.preventDefault(); }
+      return;
+    }
+    if (e.key === "/") { $("q").focus(); e.preventDefault(); return; }
+    if (e.key === "Escape") pick(null);
+  });
+</script>
+</body>
+</html>

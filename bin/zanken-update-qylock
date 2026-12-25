@@ -11,8 +11,14 @@ QYLOCK_DIR="${QYLOCK_DIR:-$HOME/.local/share/qylock}"
 QYLOCK_THEME_FILE="$HOME/.config/qylock/theme"
 
 if [[ ! -d $QYLOCK_DIR/.git ]]; then
-  echo "qylock is not installed at $QYLOCK_DIR" >&2
+  echo "qylock is not installed at $QYLOCK_DIR; run zanken-setup-lock-themes" >&2
   exit 1
+fi
+
+# zanken-setup-lock-themes installs a pinned commit with no branch to follow.
+if ! git -C "$QYLOCK_DIR" symbolic-ref --quiet HEAD >/dev/null; then
+  echo "qylock is pinned to the version Zanken was tested with"
+  exit 0
 fi
 
 git -C "$QYLOCK_DIR" pull --ff-only

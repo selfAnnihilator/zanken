@@ -1,6 +1,6 @@
 # All Commands
 
-277 public commands generated from CLI metadata.
+279 public commands generated from CLI metadata.
 
 | Command | Description |
 |---------|-------------|
@@ -192,7 +192,9 @@
 | `zanken-restart-wifi` | Unblock and restart the Wi-Fi service. |
 | `zanken-restart-xcompose` | Restart the XCompose input method service (fcitx5) to apply new compose key settings. |
 | `zanken-setup-dns` | Configure the system DNS provider |
+| `zanken-setup-lock-themes` | Download the qylock lock screen themes and select Pixel Sakura |
 | `zanken-setup-login` | Install the Pixel Sakura login screen and boot animation for the next boot |
+| `zanken-setup-qutebrowser` | Install the Zanken qutebrowser theme, status bar, start page and workspaces |
 | `zanken-setup-security-fido2` | Set up FIDO2 authentication for sudo and polkit |
 | `zanken-setup-security-fingerprint` | Set up fingerprint authentication for sudo and polkit |
 | `zanken-menu-share` | Share clipboard, files, or folders with LocalSend |

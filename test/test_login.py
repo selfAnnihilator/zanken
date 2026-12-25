@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -65,6 +66,25 @@ class LoginTest(unittest.TestCase):
     conf.parent.mkdir(parents=True)
     conf.write_text('[Autologin]\nUser=somebody\n')
     with self.assertRaisesRegex(ValueError, 'overrides'):
+      login.preflight(SOURCE, self.root)
+
+  def test_conflict_message_names_the_command_that_resolves_it(self):
+    conf = self.root / 'etc/sddm.conf'
+    conf.parent.mkdir(parents=True)
+    conf.write_text('[Theme]\nCurrent=breeze\n')
+    with self.assertRaises(ValueError) as caught:
+      login.preflight(SOURCE, self.root)
+    self.assertIn(f'sudo mv {conf} {conf}.before-zanken', str(caught.exception))
+    conf.rename(f'{conf}.before-zanken')
+    login.preflight(SOURCE, self.root)
+
+  @unittest.skipIf(os.geteuid() == 0, 'root can read every file')
+  def test_unreadable_configuration_is_not_reported_as_clean(self):
+    conf = self.root / 'etc/sddm.conf'
+    conf.parent.mkdir(parents=True)
+    conf.write_text('[Theme]\nCurrent=breeze\n')
+    conf.chmod(0)
+    with self.assertRaisesRegex(ValueError, 'Cannot read'):
       login.preflight(SOURCE, self.root)
 
 

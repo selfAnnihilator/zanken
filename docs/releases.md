@@ -45,7 +45,7 @@ zanken release list
 # These activate desktop generations (requires installed runtime dependencies).
 zanken release switch dev --fetch --adopt
 zanken channel set stable --fetch
-zanken release switch stable --version 4.0.1 --fetch
+zanken release switch stable --version 4.1.0 --fetch
 zanken update --fetch
 zanken release check --fetch
 zanken release rollback
@@ -143,7 +143,7 @@ experimental channel. Stable output reports `verification: ssh-signature` only
 after verification succeeds. This follows [Git's SSH signing support](https://git-scm.com/docs/git-config#Documentation/git-config.txt-gpgsshallowedSignersFile).
 
 ```bash
-zanken release bundle stable --version 4.0.1 --output /tmp/zanken-4.0.1
+zanken release bundle stable --version 4.1.0 --output /tmp/zanken-4.1.0
 ```
 
 The new output directory contains `source.tar`, `SHA256SUMS` and `candidate.json`.

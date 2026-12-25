@@ -30,8 +30,9 @@ bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/
 ```
 
 This backs up and replaces desktop configuration. Full provisioning above also
-configures the bootloader and snapshots; the desktop path preserves partitions
-and the bootloader.
+configures the bootloader and snapshots; the desktop path keeps your partitions
+and bootloader, and only adds `quiet splash` to the kernel command line for the
+[boot animation](desktop-takeover.md#boot-animation).
 
 ## What the script does
 
@@ -49,7 +50,7 @@ and the bootloader.
 Full provisioning uses `install/zanken-base.packages` and additional packaging
 stages. Desktop installation uses `install/zanken-desktop.packages` and
 `install/zanken-workflow.packages`, plus detected graphics dependencies and bootstrap build tools. Both include the wallpaper/rendering and browser defaults;
-desktop replacement does not run bootloader or full-system configuration stages.
+desktop replacement does not run bootloader installation or full-system configuration stages.
 
 ## Portable desktop and workflow
 

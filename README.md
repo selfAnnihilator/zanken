@@ -31,7 +31,9 @@ regular user with `sudo`, and an internet connection. Run the installer from a T
 ### Desktop install on an existing Arch system (recommended)
 
 This replaces your Niri/Quickshell desktop configuration with Zanken's. It does not
-touch disks, partitions or the bootloader, and it backs up the configs it replaces.
+touch disks or partitions or replace your bootloader, and it backs up the configs it
+replaces. The boot animation adds `quiet splash` to your kernel command line and
+rebuilds the initramfs.
 
 ```bash
 sudo pacman -Syu --needed git python jq
@@ -68,6 +70,15 @@ bash <(curl -fsSL https://raw.githubusercontent.com/selfAnnihilator/zanken/main/
 
 Installs SDDM with the Pixel Sakura theme and enables it for the next boot. The boot
 animation is installed too, but it is not working yet on every setup.
+
+### Add the lock screen themes or browser setup to an existing Zanken install
+
+```bash
+zanken-setup-lock-themes   # the qylock themes: 550 MB download, 1.1 GB on disk
+zanken-setup-qutebrowser   # theme, bar and start page; backs up files it replaces
+```
+
+New desktop installs include both.
 
 ### Updating
 

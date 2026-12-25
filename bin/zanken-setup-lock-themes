@@ -1,0 +1,45 @@
+#!/bin/bash
+# zanken:summary=Download the qylock lock screen themes and select Pixel Sakura
+# zanken:args=
+set -euo pipefail
+# qylock is a third-party GPL-3.0 project, so it is downloaded from its author and
+# pinned to the commit Zanken was tested with instead of being bundled. This is 550 MB download, 1.1 GB on disk.
+repository=${QYLOCK_REPOSITORY:-https://github.com/Darkkal44/qylock}
+commit=${QYLOCK_COMMIT:-cde4d11e9e3d385620becdc877a0521e40a55e47}
+target="$HOME/.local/share/qylock"
+theme_file="$HOME/.config/qylock/theme"
+default_theme=pixel-sakura
+
+if [[ -e $target || -L $target ]]; then
+  if [[ ! -f $target/quickshell-lockscreen/lock.sh || ! -f $target/quickshell-lockscreen/lock_shell.qml ]]; then
+    echo "$target exists but is not a complete qylock install; move it aside, then run this again." >&2
+    exit 1
+  fi
+  echo "qylock is already installed at $target; keeping it."
+else
+  zanken-pkg-add git quickshell qt6-5compat qt6-multimedia qt6-multimedia-ffmpeg
+  mkdir -p "$HOME/.local/share"
+  # Build beside the target, so an interrupted download never looks installed.
+  work=$(mktemp -d "$HOME/.local/share/.qylock.XXXXXX")
+  trap 'rm -rf -- "$work"' EXIT
+  echo 'Downloading the lock screen themes (550 MB download, 1.1 GB on disk)...'
+  git -C "$work" init --quiet
+  git -C "$work" remote add origin "$repository"
+  # The preview images are only used by the project page.
+  git -C "$work" sparse-checkout set --no-cone '/*' '!/Assets/'
+  git -C "$work" fetch --quiet --depth 1 --filter=blob:none origin "$commit"
+  git -C "$work" checkout --quiet --detach FETCH_HEAD
+  [[ $(git -C "$work" rev-parse HEAD) == "$commit" ]]
+  for file in quickshell-lockscreen/lock.sh quickshell-lockscreen/lock_shell.qml "themes/$default_theme/Main.qml"; do
+    [[ -f $work/$file ]] || { echo "The qylock download is missing $file" >&2; exit 1; }
+  done
+  chmod 755 "$work"
+  mv -T "$work" "$target"
+  trap - EXIT
+fi
+ln -sfn "$target/themes" "$target/quickshell-lockscreen/themes_link"
+if [[ ! -s $theme_file ]]; then
+  mkdir -p "$(dirname "$theme_file")"
+  printf '%s\n' "$default_theme" >"$theme_file"
+fi
+echo "Lock screen theme: $(<"$theme_file"). Choose another from the menu under Lock Screen Themes."

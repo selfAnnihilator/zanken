@@ -32,15 +32,16 @@ Mod+B selects qutebrowser; Mod+Shift+B selects Zen. The bundled wallpaper librar
 is copied without overwriting same-named personal files. Brushbuddy becomes the
 cursor default; Hornet remains available.
 
-If the optional qylock checkout is absent, Lock uses packaged swaylock instead.
-An existing qylock installation is still preferred. Idle locking starts after
+The lock screen themes are downloaded from qylock at a fixed commit (550 MB download, 1.1 GB on disk).
+An existing qylock installation is kept. If the download fails, Lock uses packaged
+swaylock until `zanken-setup-lock-themes` succeeds. Idle locking starts after
 ten minutes; no suspend timeout is introduced by this configuration.
 
 The portable workflow adds managed Bash/Fish integration, Zellij, tmux and
-selected utility defaults with backups. Git identity, browser profiles and unrelated
+selected utility defaults with backups. Git identity, browser history and logins, and unrelated
 app configuration are preserved. See [portable installation](installation.md#portable-desktop-and-workflow)
 for hardware selection, package dependencies and service ownership. It does not run full OS provisioning: no partition, bootloader,
-or network/power-manager replacement. Pixel Sakura password login is installed
+or network/power-manager replacement. The [boot animation](#boot-animation) does edit the kernel command line. Pixel Sakura password login is installed
 with SDDM; a competing display manager must be resolved before installation.
 User workflow services are
 configured, and missing supported graphics drivers may be installed. Package installation/upgrade still runs
@@ -99,8 +100,19 @@ sudo python3 lib/zanken/login.py restore /var/lib/zanken/login-backups/login-EXA
 
 These system backups are separate from user desktop backups and release rollback;
 neither rollback removes installed packages. The current session is never killed.
-Higher-priority SDDM overrides are rejected rather than silently ignored. See
+Higher-priority SDDM overrides, including ones in a root-only `/etc/sddm.conf`,
+are rejected before anything changes, with the command that moves the file aside. See
 [SDDM configuration precedence](https://man.archlinux.org/man/sddm.conf.5.en).
+
+## Browser setup
+
+Desktop installation and `zanken-setup-qutebrowser` copy the qutebrowser theme,
+status bar, tab and workspace pickers and start page into `~/.config/qutebrowser`
+and `~/.local/share/qutebrowser/userscripts`. Files they replace are saved under
+`~/.local/state/zanken/qutebrowser-backup/`; history, logins, bookmarks and sessions
+are not touched. The files are yours afterwards: updating Zanken never overwrites
+them, and running the command again restores the packaged version. The start page
+contacts outside services for its weather and connection status.
 
 ## Boot animation
 
@@ -108,7 +120,8 @@ Desktop installation and `zanken-setup-login` also enable the Zanken Plymouth
 animation. `lib/zanken/boot.py` adds the `plymouth` mkinitcpio hook, adds
 `quiet splash` to the kernel command line of every detected bootloader (Limine,
 GRUB, systemd-boot, or `/etc/kernel/cmdline` for unified kernel images), and
-rebuilds the initramfs. Changed files are backed up under
+rebuilds the initramfs. During desktop installation this runs last; if it fails,
+the desktop and login screen stay installed. Changed files are backed up under
 `/var/lib/zanken/boot-backups/boot-*` and restored if the rebuild fails:
 
 ```bash

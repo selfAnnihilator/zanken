@@ -40,7 +40,9 @@ def main():
   try:
     with tempfile.TemporaryDirectory(prefix="zanken-zellij-input-", delete=False) as directory:
       config = Path(directory)
+      (config / "home").mkdir()
       env.update(
+        HOME=str(config / "home"),
         XDG_CONFIG_HOME=str(config / "xdg-config"),
         XDG_CACHE_HOME=str(config / "xdg-cache"),
         XDG_DATA_HOME=str(config / "xdg-data"),
@@ -74,7 +76,13 @@ def main():
         raise AssertionError(result.stderr + result.stdout)
 
       def panes():
-        return json.loads(action("list-panes", "--all", "--json"))
+        # A busy server can answer a query with nothing; that is not a listing.
+        for _ in range(20):
+          output = action("list-panes", "--all", "--json")
+          if output.strip():
+            return json.loads(output)
+          time.sleep(.25)
+        raise AssertionError("No reply from list-panes")
 
       def viewport(pane):
         result = subprocess.run(
@@ -103,7 +111,8 @@ def main():
         if "Alt" in parts[:-1]:
           value = b"\x1b" + value
         os.write(master, value)
-        time.sleep(.15)
+        # Zellij 0.46 holds a lone Escape briefly, in case it starts a longer key.
+        time.sleep(.6 if value == b"\x1b" else .15)
 
       def type_text(value):
         os.write(master, value.encode())
@@ -117,9 +126,17 @@ def main():
           key("Escape")
         raise AssertionError("Layout Manager did not leave search mode: " + viewport(pane))
 
+      def saved(name, exists=True):
+        # Plugins write layout files a moment after the key press.
+        until = time.monotonic() + 3
+        while (config / "layouts" / (name + ".kdl")).is_file() != exists and time.monotonic() < until:
+          time.sleep(.1)
+
       def guide():
         current = next(t["tab_id"] for t in json.loads(action("list-tabs", "--all", "--json")) if t["active"])
         status = next(p for p in panes() if (p.get("plugin_url") in ("status-bar", "zellij:status-bar") or str(p.get("plugin_url")).endswith("/status-bar.wasm")) and p["tab_id"] == current)
+        if status["is_suppressed"]:
+          return ""  # A hidden guide can still report its last frame.
         return viewport(f"plugin_{status['id']}")
 
       def locked():
@@ -152,6 +169,9 @@ def main():
             if not data:
               break
             log.write(data)
+            # Answer device queries as a real terminal does; Zellij 0.46 waits for them.
+            for _ in range(data.count(b"\x1b[c")):
+              os.write(master, b"\x1b[?1;2c")
 
       threading.Thread(target=drain_terminal, daemon=True).start()
       for _ in range(100):
@@ -167,7 +187,13 @@ def main():
       for _ in range(30):
         text = viewport(f"plugin_{status['id']}")
         if "permission" in text.lower():
-          action("send-keys", "--pane-id", f"plugin_{status['id']}", "y")
+          # Only a real key press may approve a plugin since Zellij 0.46. That
+          # version focuses the prompt; 0.45 needs the injected answer.
+          prompt = next(p for p in panes() if p["is_plugin"] and p["id"] == status["id"])
+          if prompt["is_focused"] and not prompt["is_suppressed"]:
+            key("y")
+          else:
+            action("send-keys", "--pane-id", f"plugin_{status['id']}", "y")
           stable = 0
         elif "INTERFACE LOCKED" in text or not text.strip():
           stable += 1
@@ -190,6 +216,9 @@ def main():
         for exit_key in ("Escape", "Return"):
           enter(mode_key)
           key(exit_key)
+          until = time.monotonic() + 3
+          while not locked() and time.monotonic() < until:
+            time.sleep(.1)
           assert locked(), f"Ctrl+{mode_key} / {exit_key} did not restore input"
       print("PASS Enter and Escape leave all six guide modes for application input", flush=True)
 
@@ -246,9 +275,11 @@ def main():
           time.sleep(.3)
           type_text("input-renamed")
           key("Return")
+          saved("input-renamed")
           assert (config / "layouts/input-renamed.kdl").is_file(), "Layout rename was not saved: " + viewport(pane)
           manage_layout(pane)
           key("Delete")
+          saved("input-renamed", False)
           assert not (config / "layouts/input-renamed.kdl").exists(), "Layout delete failed"
           print("PASS layout rename and delete on temporary copies", flush=True)
 
@@ -259,6 +290,7 @@ def main():
           type_text("input-saved")
           key("Return")
           key("Return")
+          saved("input-saved")
           assert (config / "layouts/input-saved.kdl").is_file(), "Saving the session layout failed"
           manage_layout(pane)
           key("i")
@@ -268,6 +300,7 @@ def main():
           type_text("input-imported")
           key("Return")
           key("Return")
+          saved("input-imported")
           assert (config / "layouts/input-imported.kdl").is_file(), "Importing a pasted layout failed"
           print("PASS new layout and import save", flush=True)
 

@@ -35,7 +35,7 @@ def run(evidence):
     time.sleep(.8)
     w.key("Ctrl+Alt+x")
     w.wait(lambda: w.proc.poll() is not None and not list((w.root / "runtime").glob("zanken-close-tab.*")), 15)
-    w.check("final close removes saved session state", not list((w.root / "cache").glob("**/session_info/audit/session-layout.kdl")))
+    w.check("final close removes saved session state", w.saved_layout() is None)
 
 
 if __name__ == "__main__":

@@ -91,8 +91,20 @@ session_running() {
     } END { exit !running }'
 }
 
+# Zellij 0.45 names each saved-session folder after the session. Since 0.46 the
+# folder is a random ID and an SQLite index maps the current name to it.
 layout_file() {
-  printf '%s\n' "${XDG_CACHE_HOME:-$HOME/.cache}/zellij/contract_version_1/session_info/$1/session-layout.kdl"
+  local base index id
+  base="${XDG_CACHE_HOME:-$HOME/.cache}/zellij/contract_version_1"
+  for index in "$base"/session_index*.sqlite; do
+    [[ -f $index ]] || continue
+    id=$(sqlite3 -readonly "$index" "SELECT id FROM sessions WHERE name = '${1//\'/\'\'}'" 2>/dev/null) || continue
+    if [[ $id =~ ^[[:alnum:]_-]+$ && -d $base/session_info/$id ]]; then
+      printf '%s\n' "$base/session_info/$id/session-layout.kdl"
+      return
+    fi
+  done
+  printf '%s\n' "$base/session_info/$1/session-layout.kdl"
 }
 
 snapshot_dir() {

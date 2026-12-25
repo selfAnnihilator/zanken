@@ -110,7 +110,7 @@ def about(root):
     w.key("Up")
     w.check("tips previous", w.text("about") != start)
     w.config.write_text(w.config.read_text().replace('show_startup_tips false', 'show_startup_tips true'))
-    time.sleep(.3)
+    time.sleep(1.5)  # Zellij must reload the file before it can change it back.
     w.key("Ctrl+c")
     w.wait(lambda: 'show_startup_tips false' in w.config.read_text())
     w.check("tips Ctrl+C saves startup opt-out", 'show_startup_tips false' in w.config.read_text())
@@ -377,8 +377,21 @@ def sessions(root):
 
     fresh()
     w.type("brandnewx")
+    # Zellij 0.46 redesigned its own session picker: Enter creates the session
+    # at once, without the layout and folder steps checked below.
+    direct = "search or name a new session" in w.text("session-manager")
     w.key("BackSpace")
     w.key("Return")
+    if direct:
+      w.session = "brandnew"
+      w.wait(lambda: "brandnew" in active() and len(w.terminals()) > 0, 15)
+      w.check("Enter creates and attaches a new session")
+      w.key("Ctrl+a")
+      w.wait(lambda: w.saved_layout("brandnew"))
+      w.check("Ctrl+A saves a real resurrection layout")
+      select("renamed")
+      w.check("picker attaches back from the new session")
+      return
     w.check("new session opens layout choice", "New session layout:" in w.text("session-manager"))
     w.type("zanken")
     w.key("BackSpace")
@@ -417,7 +430,7 @@ def sessions(root):
     (w.evidence / "created-session-cwd.json").write_text(json.dumps([p.get("pane_cwd") for p in w.terminals()]))
     fresh()
     w.key("Ctrl+a")
-    w.wait(lambda: any("brandnew" in str(p) and p.name == "session-layout.kdl" for p in (w.root / "cache").rglob("*")))
+    w.wait(lambda: w.saved_layout("brandnew"))
     w.check("Ctrl+A saves a real resurrection layout")
     select("renamed")
     w.cli("kill-session", "brandnew")

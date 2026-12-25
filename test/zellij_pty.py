@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -16,8 +17,21 @@ import threading
 import time
 
 
+# Zellij 0.46 ignores CLI-injected answers to permission prompts, so fixtures
+# start with the bundled plugins approved. The input test covers real prompts.
+PLUGIN_PERMISSIONS = {
+  "status-bar": "RunCommands ChangeApplicationState ReadApplicationState ReadCliPipes",
+  "zjstatus": "ChangeApplicationState RunCommands ReadApplicationState",
+  "configuration": "ReadApplicationState ChangeApplicationState Reconfigure RunCommands",
+  "about": "Reconfigure RunCommands ChangeApplicationState ReadApplicationState",
+  "share": "ReadApplicationState ChangeApplicationState StartWebServer RunCommands",
+  "layout-manager": "WriteToClipboard ReadApplicationState ChangeApplicationState OpenFiles",
+  "plugin-manager": "MessageAndLaunchOtherPlugins ReadApplicationState OpenTerminalsOrPlugins ChangeApplicationState",
+}
+
+
 class Workspace:
-  def __init__(self, evidence, extra="", log=True, temp_parent=None, emulate=False, answer_queries=False):
+  def __init__(self, evidence, extra="", log=True, temp_parent=None, emulate=False, answer_queries=True):
     self.root = Path(tempfile.mkdtemp(prefix=".zj-audit-", dir=temp_parent))
     self.evidence = Path(evidence)
     self.evidence.mkdir(parents=True, exist_ok=True)
@@ -36,10 +50,14 @@ class Workspace:
       self.screen.report_device_status = lambda *args, **kwargs: None
       self.screen.report_device_attributes = lambda *args, **kwargs: None
       self.stream = pyte.Stream(self.screen)
-    for name in ("config", "cache", "data", "state", "runtime", "sockets", "layouts", "files"):
+    for name in ("config", "cache", "data", "state", "runtime", "sockets", "layouts", "files", "home"):
       (self.root / name).mkdir(mode=0o700)
     shutil.copytree(self.source / "layouts", self.root / "layouts", dirs_exist_ok=True)
     shutil.copytree(self.source / "plugins", self.root / "config/zellij/plugins", dirs_exist_ok=True)
+    (self.root / "cache/zellij").mkdir()
+    (self.root / "cache/zellij/permissions.kdl").write_text("".join(
+      f'"{self.root / "config/zellij/plugins" / (name + ".wasm")}" {{\n' + "".join(f"  {item}\n" for item in grants.split()) + "}\n"
+      for name, grants in PLUGIN_PERMISSIONS.items()))
     for layout in (self.root / "layouts").glob("*.kdl"):
       layout.write_text(layout.read_text().replace("file:~/.config/zellij/plugins/", f"file:{self.root / 'config/zellij/plugins'}/"))
     self.original = (self.source / "config.kdl").read_text()
@@ -51,7 +69,8 @@ class Workspace:
     # Session-launch tests must never focus a real desktop terminal window.
     self.env.pop("NIRI_SOCKET", None)
     self.env.update(
-      XDG_CONFIG_HOME=str(self.root / "config"), XDG_CACHE_HOME=str(self.root / "cache"),
+      # Zellij and test shells must never write into the real home.
+      HOME=str(self.root / "home"), XDG_CONFIG_HOME=str(self.root / "config"), XDG_CACHE_HOME=str(self.root / "cache"),
       XDG_DATA_HOME=str(self.root / "data"), XDG_STATE_HOME=str(self.root / "state"),
       XDG_RUNTIME_DIR=str(self.root / "runtime"),
       ZELLIJ_SOCKET_DIR=str(self.root / "sockets"), ZELLIJ_CONFIG_DIR=str(self.root),
@@ -72,11 +91,35 @@ class Workspace:
   def action(self, *args, session=None):
     return self.cli("--session", session or self.session, "action", *args).stdout
 
+  def listing(self, what):
+    # A busy server can answer a query with nothing; that is not a listing.
+    for _ in range(20):
+      output = self.action(what, "--all", "--json")
+      if output.strip():
+        return json.loads(output)
+      time.sleep(.25)
+    raise AssertionError("No reply from " + what)
+
   def panes(self):
-    return json.loads(self.action("list-panes", "--all", "--json"))
+    return self.listing("list-panes")
 
   def tabs(self):
-    return json.loads(self.action("list-tabs", "--all", "--json"))
+    return self.listing("list-tabs")
+
+  def saved_layout(self, session=None):
+    """Return a session's saved layout, or None once its state is deleted."""
+    session = session or self.session
+    base = self.root / "cache/zellij/contract_version_1"
+    folders = [session]
+    # Zellij 0.46 and newer: folders are IDs and an SQLite index holds the names.
+    for index in base.glob("session_index*.sqlite"):
+      db = sqlite3.connect(index)
+      try:
+        folders += [ident for ident, in db.execute("SELECT id FROM sessions WHERE name = ?", (session,)) if ident]
+      finally:
+        db.close()
+    layouts = [base / "session_info" / folder / "session-layout.kdl" for folder in folders]
+    return next((layout for layout in layouts if layout.exists()), None)
 
   def tab(self):
     return next(t for t in self.tabs() if t["active"])
@@ -145,7 +188,8 @@ class Workspace:
         code = {"Return": 13, "Space": 32, "Tab": 9, "Escape": 27}.get(name, ord(name) if len(name) == 1 else 0)
         data = f"\x1b[{code};{modifier}u".encode()
     os.write(self.master, data)
-    time.sleep(pause)
+    # Zellij 0.46 holds a lone Escape briefly, in case it starts a longer key.
+    time.sleep(max(pause, .6) if value == "Escape" else pause)
 
   def type(self, value):
     os.write(self.master, value.encode())
@@ -238,20 +282,18 @@ class Workspace:
     # A CLI probe before this version initializes SessionData can panic its
     # server when that short-lived client disconnects. Let startup settle first.
     time.sleep(.35)
-    self.wait(lambda: "status-bar" in self.action("list-panes", "--all", "--json", session=name), 10)
+    def answering():
+      result = self.cli("--session", name, "action", "list-panes", "--all", "--json", check=False)
+      return result.returncode == 0 and "status-bar" in result.stdout
+    self.wait(answering, 10)
     # A detached server can answer before the new frontend has attached.
     self.wait(lambda: any(tab["active"] for tab in self.tabs()), 10)
     status = self.plugin("status-bar")
     stable = 0
     until = time.monotonic() + 8
     while stable < 4 and time.monotonic() < until:
-      # A background guide may request permissions before it has a visible pane.
-      self.action("send-keys", "--pane-id", f"plugin_{status['id']}", "y")
       text = self.guide()
-      if "permission" in text.lower():
-        self.action("send-keys", "--pane-id", f"plugin_{status['id']}", "y")
-        stable = 0
-      elif "INTERFACE LOCKED" in text or not text.strip():
+      if "INTERFACE LOCKED" in text or not text.strip():
         stable += 1
       else:
         stable = 0
@@ -259,7 +301,7 @@ class Workspace:
     if stable != 4:
       (self.evidence / (name + "-startup-guide.txt")).write_text(text)
       (self.evidence / (name + "-startup-panes.json")).write_text(self.action("list-panes", "--all", "--json"))
-    assert stable == 4, "Status bar did not finish permission initialization: " + text[:200]
+    assert stable == 4, "Status bar did not finish starting: " + text[:200]
     try:
       top = self.plugin("zjstatus")
     except StopIteration:
@@ -267,10 +309,7 @@ class Workspace:
     if top:
       def top_ready():
         text = self.text("zjstatus")
-        if "permission" in text.lower():
-          self.action("send-keys", "--pane-id", f"plugin_{top['id']}", "y")
-          return False
-        return bool(text.strip()) and "Loading" not in text
+        return bool(text.strip()) and "Loading" not in text and "permission" not in text.lower()
       self.wait(top_ready, 10)
     self.check("private session namespace", "main [" not in self.cli("list-sessions", "--no-formatting").stdout)
     return proc, master

@@ -152,9 +152,14 @@ class WorkflowTests(unittest.TestCase):
       self.assertIn('current-release/source/', unit)
       self.assertNotIn('%h/zanken/', unit)
 
-  def test_unvalidated_zellij_version_fails(self):
-    with patch.object(workflow.subprocess, 'check_output', return_value='zellij 9.0.0\n'):
-      with self.assertRaisesRegex(ValueError, 'require validated'): workflow.validate(ROOT)
+  def test_zellij_older_than_minimum_fails(self):
+    for version in ('zellij 0.45.0\n', 'zellij 0.9.9\n', 'garbage', ''):
+      with self.subTest(version), patch.object(workflow.subprocess, 'check_output', return_value=version):
+        with self.assertRaisesRegex(ValueError, '0.45.1 or newer'): workflow.validate(ROOT)
+
+  def test_minimum_and_newer_zellij_pass(self):
+    for version in ('zellij 0.45.1', '0.45.1-1', '0.46.2-1', '1:0.100.0-1', 'zellij 1.0.0'):
+      with self.subTest(version): workflow.require_zellij(version, 'Repository')
 
   def test_corrupt_plugin_fails_before_activation(self):
     with tempfile.TemporaryDirectory() as directory:

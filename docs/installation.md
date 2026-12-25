@@ -80,9 +80,9 @@ browser data, project paths or network profiles are exported. Edit local shell
 settings outside the managed fragments. Managed workflow files are release
 defaults and are replaced by release updates.
 
-Bundled Zellij plugins currently require **0.45.1**. Preflight checks the repository
-version and SHA256 validation runs before activation. Other versions are rejected
-until the plugins are rebuilt and tested; the installer does not downgrade or
+Bundled Zellij plugins require **0.45.1 or newer**. Preflight checks the repository
+version and SHA256 validation runs before activation. Older versions are rejected;
+newer ones are accepted, and the installer does not downgrade or
 pin distribution packages. Rebuilding either plugin set regenerates `SHA256SUMS`.
 
 ### Hardware policy

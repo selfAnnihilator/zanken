@@ -121,6 +121,12 @@ embed, break out or close selected panes; Escape cancels.
 From `Alt+G`, `Ctrl+O`, use `w` for the session manager, `c` for configuration,
 `p` for plugins, `a` for about, or `v` for layouts. Layout Manager's Enter opens
 the selected layout in a new tab. Plugins may request permissions on first use.
+On the first launch, press `y` to approve the key guide if its window opens, then
+click the bottom bar and press `y` to approve it. Each popup asks once more when
+first opened.
+
+From Zellij 0.46, `Ctrl+q` asks before closing. Quit is preselected, so Enter ends
+the session; choose Detach to keep it running, or press Escape to cancel.
 
 ## Recovery and configuration
 
@@ -137,4 +143,4 @@ Killing a session removes it from history. Existing tmux sessions are independen
 The installed configuration is `~/.config/zellij/config.kdl`; layout styling is
 in `~/.config/zellij/layouts/zanken.kdl`. Zellij reloads configuration when saved,
 but these are managed workflow defaults and release updates replace them.
-The bundled plugins require Zellij 0.45.1; see [installation](installation.md).
+The bundled plugins require Zellij 0.45.1 or newer; see [installation](installation.md).

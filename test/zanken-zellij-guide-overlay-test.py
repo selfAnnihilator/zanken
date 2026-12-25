@@ -98,7 +98,7 @@ def run(evidence):
     time.sleep(.8)  # Separate deliberate closes from held-key repeat.
     w.key('Ctrl+Alt+x')
     w.wait(lambda: w.proc.poll() is not None and not list((w.root / 'runtime').glob('zanken-close-tab.*')), 15)
-    w.check('Ctrl+Alt+x on the final pane clears saved state', not list((w.root / 'cache').glob(f'**/session_info/{w.session}/session-layout.kdl')))
+    w.check('Ctrl+Alt+x on the final pane clears saved state', w.saved_layout() is None)
     w.start(launcher=True)
     w.check('reopening after final close starts fresh', len(w.tabs()) == 1 and len(w.terminals()) == 1 and w.plugin('status-bar')['is_suppressed'])
 

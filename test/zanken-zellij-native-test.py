@@ -406,6 +406,7 @@ def aliases():
     w.key("Ctrl+b")
     w.key("Tab")
     w.check("prefix last-tab toggle", w.tab()["position"] == 0)
+    w.wait(w.locked)
     w.enter("o")
     w.key("d")
     w.wait(lambda: w.proc.poll() is not None)
@@ -413,6 +414,9 @@ def aliases():
     w.start(resurrect=True)
     w.key("Alt+g")
     w.key("Ctrl+q")
+    time.sleep(1)
+    if w.proc.poll() is None:  # Zellij 0.46 asks first, with Quit preselected.
+      w.key("Return")
     w.wait(lambda: w.proc.poll() is not None)
     w.check("native Ctrl+Q quits only the private session")
 

@@ -20,6 +20,15 @@ FILES = {
   'systemd/user/zanken-powerprofiles-sync.service': 'config/systemd/user/zanken-powerprofiles-sync.service',
 }
 
+# Oldest Zellij the bundled plugins support; newer releases are accepted.
+ZELLIJ_MINIMUM = (0, 45, 1)
+
+def require_zellij(text, origin):
+  match = re.search(r'(?:^|[\s:])(\d+)\.(\d+)\.(\d+)', text)
+  if not match or tuple(map(int, match.groups())) < ZELLIJ_MINIMUM:
+    minimum = '.'.join(map(str, ZELLIJ_MINIMUM))
+    raise ValueError(f'{origin} Zellij is {text.strip() or "unknown"}; the bundled plugins need {minimum} or newer')
+
 def validate(source):
   plugins = source / 'config/zellij/plugins'
   sums = {}
@@ -33,9 +42,7 @@ def validate(source):
   for name, digest in sums.items():
     if hashlib.sha256((plugins / name).read_bytes()).hexdigest() != digest:
       raise ValueError(f'Plugin checksum mismatch: {name}')
-  version = subprocess.check_output(['zellij', '--version'], text=True).strip()
-  if version != 'zellij 0.45.1':
-    raise ValueError(f'{version}: bundled plugins require validated Zellij 0.45.1; rebuild and test plugins before upgrading')
+  require_zellij(subprocess.check_output(['zellij', '--version'], text=True), 'Installed')
   subprocess.run(['fish', '--no-config', '-n', str(source / 'default/workflow/fish.fish')], check=True)
 
 def preflight(source):
@@ -49,9 +56,8 @@ def preflight(source):
   # The refresh stage can upgrade an existing Zellij; validate its candidate too.
   metadata = command('pacman', '-Si', 'zellij', required=True).stdout
   match = re.search(r'^Version\s*:\s*(\S+)', metadata, re.MULTILINE)
-  if not match or match[1].split('-', 1)[0].split(':')[-1] != '0.45.1':
-    raise ValueError('Repository Zellij is not validated with the bundled 0.45.1 plugins; update and test the workflow bundle first')
-  print('Desktop and workflow packages are available; Zellij plugin version is compatible.')
+  require_zellij(match[1] if match else '', 'Repository')
+  print('Desktop and workflow packages are available; Zellij meets the minimum version.')
 
 def stage(source, target):
   validate(source)

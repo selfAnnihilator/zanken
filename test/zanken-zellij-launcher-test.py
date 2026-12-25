@@ -1,8 +1,10 @@
 """Check session selection and desktop focus without touching real sessions."""
 
+import contextlib
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -245,6 +247,43 @@ printf '%s\n' "$MOCK_CWD"
     self.listing.write_text("saved project [Created 1h ago] (EXITED - attach to resurrect)\n")
     self.helper("repair", "saved project")
     self.assertEqual(cache.read_text(), good)
+
+  def index_session(self, name, ident):
+    # Zellij 0.46 and newer: folders are IDs, names live in an SQLite index.
+    base = self.root / "cache/zellij/contract_version_1"
+    base.mkdir(parents=True, exist_ok=True)
+    with contextlib.closing(sqlite3.connect(base / "session_index.sqlite")) as db, db:
+      db.execute("CREATE TABLE IF NOT EXISTS sessions (name TEXT PRIMARY KEY, id TEXT)")
+      db.execute("INSERT INTO sessions VALUES (?, ?)", (name, ident))
+    return base / "session_info" / ident / "session-layout.kdl"
+
+  def test_id_keyed_sessions_are_snapshotted_and_repaired(self):
+    broken, good = self.recovery_layouts()
+    name = "abhi's project"
+    other = self.index_session("other", "0123456789ab")
+    cache = self.index_session(name, "a1b2c3d4e5f6")
+    for path in (other, cache):
+      path.parent.mkdir(parents=True)
+      path.write_text(good)
+    self.listing.write_text(name + " [Created 1h ago] \n")
+    self.helper("snapshot-all")
+    self.assertEqual((self.state / "zellij-snapshots" / name / "session-layout.kdl").read_text(), good)
+    cache.write_text(broken)
+    other.write_text(broken)
+    self.listing.write_text(name + " [Created 1h ago] (EXITED - attach to resurrect)\n")
+    self.helper("repair", name)
+    self.assertEqual(cache.read_text(), good)
+    self.assertEqual(other.read_text(), broken)
+
+  def test_index_entry_without_a_folder_falls_back_to_the_name(self):
+    broken, good = self.recovery_layouts()
+    self.index_session("old project", "")
+    cache = self.root / "cache/zellij/contract_version_1/session_info/old project/session-layout.kdl"
+    cache.parent.mkdir(parents=True)
+    cache.write_text(good)
+    self.listing.write_text("old project [Created 1h ago] \n")
+    self.helper("snapshot-all")
+    self.assertEqual((self.state / "zellij-snapshots/old project/session-layout.kdl").read_text(), good)
 
   def test_snapshot_does_not_replace_good_backup_with_plugin_only_layout(self):
     broken, good = self.recovery_layouts()

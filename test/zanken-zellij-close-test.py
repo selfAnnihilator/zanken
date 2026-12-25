@@ -62,7 +62,7 @@ def run(evidence):
     w.wait(lambda: all(not running(pid) for pid in stopped + [int(pid) for pid in children]))
     w.check("prefix x closes a single-pane tab and stops its remaining programs")
     w.check("other tab and its shell stay intact", w.terminals()[0]["id"] == keep["id"] and running(keep_pid))
-    saved_path = next((w.root / "cache").glob(f"**/session_info/{w.session}/session-layout.kdl"))
+    saved_path = w.saved_layout()
     w.check("closed tab is absent from the saved layout", "CLOSE_THIS_TAB" not in saved_path.read_text())
 
     w.key("Ctrl+Space")

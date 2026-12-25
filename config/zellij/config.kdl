@@ -2,6 +2,8 @@
 // Ctrl+Space (or Ctrl+B) retains the familiar tmux-style prefix commands.
 default_mode "locked"
 default_shell "fish"
+// NewTab binds rely on this default: Zellij 0.46 refuses to save a config that
+// has a bind with only a layout in its NewTab.
 default_layout "zanken"
 theme "catppuccin-macchiato"
 session_name "main"
@@ -22,6 +24,7 @@ support_kitty_keyboard_protocol true
 support_kitty_graphics_protocol true
 show_startup_tips false
 show_release_notes false
+show_setup_screen false
 web_server false
 web_sharing "off"
 
@@ -113,7 +116,7 @@ keybinds {
     bind "i" { TogglePanePinned; SwitchToMode "locked"; }
   }
   tab {
-    bind "n" { NewTab { layout "zanken"; }; SwitchToMode "locked"; }
+    bind "n" { NewTab; SwitchToMode "locked"; }
     bind "x" { CloseTab; SwitchToMode "locked"; }
     bind "s" { ToggleActiveSyncTab; SwitchToMode "locked"; }
     bind "b" { BreakPane; SwitchToMode "locked"; }
@@ -184,7 +187,7 @@ keybinds {
       SwitchToMode "locked"
     }
     bind "z" { ToggleFocusFullscreen; SwitchToMode "locked"; }
-    bind "c" { NewTab { layout "zanken"; }; SwitchToMode "locked"; }
+    bind "c" { NewTab; SwitchToMode "locked"; }
     bind "n" { GoToNextTab; SwitchToMode "locked"; }
     bind "p" { GoToPreviousTab; SwitchToMode "locked"; }
     bind "Tab" { ToggleTab; SwitchToMode "locked"; }

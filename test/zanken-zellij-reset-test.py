@@ -23,7 +23,8 @@ def run(evidence):
   outside.pop("ZELLIJ_SESSION_NAME", None)
   result = subprocess.run([str(helper), "reset"], env=outside, text=True, capture_output=True)
   assert result.returncode == 1 and "inside Zellij" in result.stderr
-  workspace = Workspace(evidence, answer_queries=True)
+  # /tmp has a special meaning in plugin APIs; the reset cwd needs a real host path.
+  workspace = Workspace(evidence, answer_queries=True, temp_parent=Path(__file__).resolve().parent)
   workspace.session = "reset with spaces"
   with workspace as w:
     original_session = w.session
@@ -75,7 +76,7 @@ def run(evidence):
       w.check("explicit reset helper keeps the same terminal client", w.proc.poll() is None)
       w.check("old shell and running command stop", not process_running(old_pid) and all(not process_running(int(pid)) for pid in children))
       terminals = [p for p in w.panes() if not p["is_plugin"]]
-      w.check("replacement is one new shell in home", len(terminals) == 1 and terminals[0]["pane_cwd"] == str(Path.home()))
+      w.check("replacement is one new shell in home", len(terminals) == 1 and terminals[0]["pane_cwd"] == w.env["HOME"])
       text = w.frame(f"terminal_{terminals[0]['id']}")
       w.check("old panes, tab names and output are not restored", "RESET_OLD_PID=" not in text and "DISCARD_OLD_TAB" not in json.dumps(w.tabs()))
       w.check("on-demand hints remain hidden while locked", not w.guide().strip())
@@ -85,7 +86,7 @@ def run(evidence):
       w.check("new shell accepts input")
       w.check("unrelated session is intact", "UNTOUCHED_SURVIVES" in w.frame(other_pane, session="untouched"))
       w.action("save-session")
-      saved = next((w.root / "cache").glob(f"**/session_info/{original_session}/session-layout.kdl")).read_text()
+      saved = w.saved_layout(original_session).read_text()
       w.check("saved replacement contains no old layout", "DISCARD_OLD_TAB" not in saved and "DISCARD_OLD_PANE" not in saved)
 
     w.cli("kill-session", original_session)
